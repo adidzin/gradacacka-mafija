@@ -77,12 +77,27 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("player-input").addEventListener("keydown", (e) => {
         if (e.key === "Enter") addPlayer();
     });
+
+    // Zabrana pinch-to-zoom i double-tap zooma na iPhoneu
+    ["gesturestart", "gesturechange", "gestureend"].forEach(evt => {
+        document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+    });
+    document.addEventListener("touchstart", (e) => {
+        if (e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    let lastTouchEnd = 0;
+    document.addEventListener("touchend", (e) => {
+        const now = Date.now();
+        if (now - lastTouchEnd <= 300) e.preventDefault();
+        lastTouchEnd = now;
+    }, { passive: false });
 });
 
 function showScreen(id) {
     document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
     document.getElementById(id).classList.add("active");
-    window.scrollTo(0, 0);
+    const shell = document.querySelector(".app-shell");
+    if (shell) shell.scrollTop = 0;
 }
 
 // --- POČETNI EKRAN ---
