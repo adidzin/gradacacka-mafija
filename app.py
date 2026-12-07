@@ -17,7 +17,10 @@ def manifest():
         "display": "standalone",
         "background_color": "#0b0c10",
         "theme_color": "#0b0c10",
-        "orientation": "portrait"
+        "orientation": "portrait",
+        "icons": [
+            {"src": "/static/icon.png", "sizes": "1024x1024", "type": "image/png"}
+        ]
     })
 
 
