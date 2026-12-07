@@ -546,7 +546,7 @@ function resolvePassNight() {
         document.getElementById("morning-icon").textContent = "💀";
         document.getElementById("morning-title").textContent = `${killedPlayer.name} je eliminisan!`;
         document.getElementById("morning-text").textContent =
-            `Grad se probudio u šoku. ${killedPlayer.name} nije preživio noć. Njegova uloga: ${ROLES[killedPlayer.role].icon} ${ROLES[killedPlayer.role].name}.`;
+            `Grad se probudio u šoku. ${killedPlayer.name} nije preživio noć. Uloga ostaje tajna do kraja igre.`;
     } else if (saved) {
         document.getElementById("morning-icon").textContent = "🩺";
         document.getElementById("morning-title").textContent = "Doktor je spasio grad!";
@@ -633,7 +633,7 @@ function resolveVoting() {
         document.getElementById("vote-res-icon").textContent = "⚖️";
         document.getElementById("vote-res-title").textContent = `${eliminated.name} je izbačen!`;
         document.getElementById("vote-res-text").textContent =
-            `Građani su donijeli presudu. ${eliminated.name} je bio: ${ROLES[eliminated.role].icon} ${ROLES[eliminated.role].name}.`;
+            `Građani su donijeli presudu i izbacili igrača ${eliminated.name}. Uloga ostaje tajna do kraja igre.`;
     } else {
         document.getElementById("vote-res-icon").textContent = "🤝";
         document.getElementById("vote-res-title").textContent = "Neriješeno glasanje";
