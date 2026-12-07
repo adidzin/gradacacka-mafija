@@ -1426,7 +1426,7 @@ function impLoadRevealCard() {
 }
 
 function impFlipCard() {
-    if (impState.flipped) return;
+    if (impState.flipped || impState.transitioning) return;
     impState.flipped = true;
     document.getElementById("imp-card").classList.add("flipped");
     const btn = document.getElementById("imp-btn-next");
@@ -1437,9 +1437,16 @@ function impFlipCard() {
 }
 
 function impNextReveal() {
+    if (impState.transitioning) return;
     impState.revealIndex++;
     if (impState.revealIndex < impState.players.length) {
-        impLoadRevealCard();
+        impState.transitioning = true;
+        document.getElementById("imp-btn-next").classList.add("hidden");
+        document.getElementById("imp-card").classList.remove("flipped");
+        setTimeout(() => {
+            impLoadRevealCard();
+            impState.transitioning = false;
+        }, 450);
     } else {
         const starter = impState.players[Math.floor(Math.random() * impState.players.length)];
         document.getElementById("imp-first-speaker").textContent = starter.name;
