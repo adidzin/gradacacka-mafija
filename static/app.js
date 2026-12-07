@@ -1,0 +1,760 @@
+const ROLES = {
+    mafija: {
+        name: "Mafija",
+        icon: "🕶️",
+        team: "mafia",
+        teamLabel: "MAFIJA",
+        desc: "Noću zajedno s ostalim mafijašima biraš žrtvu. Danju se pretvaraj da si običan građanin."
+    },
+    kum: {
+        name: "Kum (Don)",
+        icon: "👑",
+        team: "mafia",
+        teamLabel: "MAFIJA",
+        desc: "Vođa grada iz sjene. Učestvuješ u noćnom napadu, a ako te Policajac provjeri – izgledaš nevino!"
+    },
+    doktor: {
+        name: "Doktor",
+        icon: "🩺",
+        team: "gradjani",
+        teamLabel: "GRAĐANI",
+        desc: "Svake noći biraš jednog igrača (možeš i sebe) kojeg ćeš spasiti ako ga Mafija napadne."
+    },
+    policajac: {
+        name: "Policajac",
+        icon: "🕵️",
+        team: "gradjani",
+        teamLabel: "GRAĐANI",
+        desc: "Svake noći istražuješ jednog igrača i saznaješ da li pripada Mafiji."
+    },
+    luda: {
+        name: "Luda",
+        icon: "🃏",
+        team: "neutral",
+        teamLabel: "NEUTRALNA",
+        desc: "Tvoj jedini cilj je da te građani izglasaju tokom dana! Ako ispadneš glasanjem – pobjeđuješ."
+    },
+    gradjanin: {
+        name: "Građanin",
+        icon: "🏘️",
+        team: "gradjani",
+        teamLabel: "GRAĐANI",
+        desc: "Nemaš noćnu moć. Pažljivo slušaj, prati reakcije i danju glasaj za izbacivanje Mafije."
+    }
+};
+
+let state = {
+    mode: "pass", // 'pass' ili 'narrator'
+    playerNames: JSON.parse(localStorage.getItem("gm_players") || '["Adnan", "Emina", "Tarik", "Lejla", "Mirza"]'),
+    mafiaCount: 1,
+    players: [],
+    round: 1,
+    revealIndex: 0,
+    cardFlipped: false,
+    // Noćna faza (Način 1)
+    nightQueue: [],
+    nightIndex: 0,
+    nightMafiaVotes: [],
+    nightDoctorSave: null,
+    lastDoctorSave: null,
+    selectedTargetId: null,
+    // Glasanje (Način 1)
+    voteQueue: [],
+    voteIndex: 0,
+    votes: {},
+    // Narator
+    narratorPrivacy: false
+};
+
+const timers = {
+    day: { seconds: 120, interval: null },
+    narrator: { seconds: 120, interval: null }
+};
+
+// --- INICIJALIZACIJA ---
+document.addEventListener("DOMContentLoaded", () => {
+    renderPlayerChips();
+    document.getElementById("player-input").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") addPlayer();
+    });
+});
+
+function showScreen(id) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+    window.scrollTo(0, 0);
+}
+
+// --- POČETNI EKRAN ---
+function selectMode(mode) {
+    state.mode = mode;
+    document.querySelectorAll(".mode-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.mode === mode);
+    });
+    const hint = document.getElementById("mode-hint");
+    hint.textContent = mode === "pass"
+        ? "Dodaj najmanje 4 igrača. Mobitel ide od ruke do ruke."
+        : "Dodaj igrače (bez Naratora). Nakon podjele uloga, Narator preuzima mobitel.";
+}
+
+function savePlayers() {
+    localStorage.setItem("gm_players", JSON.stringify(state.playerNames));
+}
+
+function addPlayer() {
+    const input = document.getElementById("player-input");
+    const name = input.value.trim();
+    if (!name) return;
+    if (state.playerNames.some(p => p.toLowerCase() === name.toLowerCase())) {
+        showHomeError("Igrač s tim imenom već postoji.");
+        return;
+    }
+    state.playerNames.push(name);
+    input.value = "";
+    hideHomeError();
+    savePlayers();
+    renderPlayerChips();
+}
+
+function removePlayer(idx) {
+    state.playerNames.splice(idx, 1);
+    savePlayers();
+    renderPlayerChips();
+}
+
+function clearPlayers() {
+    state.playerNames = [];
+    savePlayers();
+    renderPlayerChips();
+}
+
+function renderPlayerChips() {
+    const list = document.getElementById("player-list");
+    document.getElementById("player-count").textContent = state.playerNames.length;
+    list.innerHTML = state.playerNames.map((name, i) => `
+        <li class="player-chip">
+            <span>${escapeHtml(name)}</span>
+            <button type="button" onclick="removePlayer(${i})">×</button>
+        </li>
+    `).join("");
+}
+
+function changeMafiaCount(delta) {
+    const maxMafia = Math.max(1, Math.floor(state.playerNames.length / 2) - 1);
+    state.mafiaCount = Math.min(Math.max(1, state.mafiaCount + delta), Math.max(1, maxMafia));
+    document.getElementById("mafia-count-val").textContent = state.mafiaCount;
+}
+
+function showHomeError(msg) {
+    const el = document.getElementById("home-error");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+}
+
+function hideHomeError() {
+    document.getElementById("home-error").classList.add("hidden");
+}
+
+// --- POKRETANJE IGRE I PODJELA ULOGA ---
+function startGame() {
+    hideHomeError();
+    const n = state.playerNames.length;
+    if (n < 4) {
+        showHomeError("Potrebna su najmanje 4 igrača za početak igre.");
+        return;
+    }
+
+    const useDoktor = document.getElementById("role-doktor").checked;
+    const usePolicajac = document.getElementById("role-policajac").checked;
+    const useKum = document.getElementById("role-kum").checked;
+    const useLuda = document.getElementById("role-luda").checked;
+
+    const mafiaSlots = Math.min(state.mafiaCount, Math.floor((n - 1) / 2));
+    const roleDeck = [];
+
+    if (useKum && mafiaSlots >= 1) {
+        roleDeck.push("kum");
+        for (let i = 1; i < mafiaSlots; i++) roleDeck.push("mafija");
+    } else {
+        for (let i = 0; i < mafiaSlots; i++) roleDeck.push("mafija");
+    }
+
+    if (useDoktor && roleDeck.length < n) roleDeck.push("doktor");
+    if (usePolicajac && roleDeck.length < n) roleDeck.push("policajac");
+    if (useLuda && roleDeck.length < n) roleDeck.push("luda");
+
+    while (roleDeck.length < n) roleDeck.push("gradjanin");
+
+    shuffleArray(roleDeck);
+
+    state.players = state.playerNames.map((name, idx) => ({
+        id: idx,
+        name,
+        role: roleDeck[idx],
+        alive: true
+    }));
+
+    state.round = 1;
+    state.revealIndex = 0;
+    state.lastDoctorSave = null;
+    stopAllTimers();
+
+    loadRevealCard();
+    showScreen("screen-reveal");
+}
+
+function loadRevealCard() {
+    const player = state.players[state.revealIndex];
+    const info = ROLES[player.role];
+    state.cardFlipped = false;
+
+    document.getElementById("reveal-progress").textContent = `Igrač ${state.revealIndex + 1} / ${state.players.length}`;
+    document.getElementById("reveal-player-name").textContent = player.name;
+    document.getElementById("role-card").classList.remove("flipped");
+    document.getElementById("btn-next-reveal").classList.add("hidden");
+
+    document.getElementById("role-icon").textContent = info.icon;
+    document.getElementById("role-title").textContent = info.name;
+    document.getElementById("role-desc").textContent = info.desc;
+
+    const badge = document.getElementById("role-team-badge");
+    badge.textContent = info.teamLabel;
+    badge.className = `team-badge team-${info.team}`;
+
+    const matesBox = document.getElementById("role-teammates");
+    if (info.team === "mafia") {
+        const mates = state.players.filter(p => ROLES[p.role].team === "mafia" && p.id !== player.id);
+        if (mates.length > 0) {
+            matesBox.textContent = "Tvoji saučesnici: " + mates.map(m => m.name).join(", ");
+            matesBox.classList.remove("hidden");
+        } else {
+            matesBox.textContent = "Ti si jedini član Mafije u gradu.";
+            matesBox.classList.remove("hidden");
+        }
+    } else {
+        matesBox.classList.add("hidden");
+    }
+}
+
+function toggleRevealCard() {
+    if (state.cardFlipped) return;
+    state.cardFlipped = true;
+    document.getElementById("role-card").classList.add("flipped");
+    const btn = document.getElementById("btn-next-reveal");
+    btn.textContent = state.revealIndex === state.players.length - 1
+        ? (state.mode === "pass" ? "ZAPOČNI PRVU NOĆ" : "PREDAJ TELEFON NARATORU")
+        : "SAKRIJ I PREDAJ DALJE";
+    btn.classList.remove("hidden");
+}
+
+function nextReveal() {
+    state.revealIndex++;
+    if (state.revealIndex < state.players.length) {
+        loadRevealCard();
+    } else {
+        if (state.mode === "pass") {
+            startPassNight();
+        } else {
+            openNarratorDashboard();
+        }
+    }
+}
+
+// --- NAČIN 1: NOĆNA FAZA (OD RUKE DO RUKE) ---
+function startPassNight() {
+    stopAllTimers();
+    state.nightQueue = state.players.filter(p => p.alive);
+    state.nightIndex = 0;
+    state.nightMafiaVotes = [];
+    state.nightDoctorSave = null;
+    state.selectedTargetId = null;
+
+    document.getElementById("night-round-badge").textContent = `🌙 NOĆ ${state.round}`;
+    showScreen("screen-pass-night");
+    loadNightCover();
+}
+
+function loadNightCover() {
+    const player = state.nightQueue[state.nightIndex];
+    document.getElementById("night-player-name").textContent = player.name;
+    document.getElementById("night-cover").classList.remove("hidden");
+    document.getElementById("night-action").classList.add("hidden");
+}
+
+function openNightAction() {
+    const player = state.nightQueue[state.nightIndex];
+    const info = ROLES[player.role];
+    state.selectedTargetId = null;
+
+    document.getElementById("night-cover").classList.add("hidden");
+    document.getElementById("night-action").classList.remove("hidden");
+    document.getElementById("police-result").classList.add("hidden");
+    document.getElementById("btn-night-confirm").classList.add("hidden");
+
+    const tag = document.getElementById("night-role-tag");
+    tag.textContent = `${info.icon} ${info.name}`;
+    tag.className = `team-badge team-${info.team}`;
+
+    const title = document.getElementById("night-action-title");
+    const desc = document.getElementById("night-action-desc");
+    const targetsEl = document.getElementById("night-targets");
+
+    const alive = state.players.filter(p => p.alive);
+    let selectable = alive;
+
+    if (info.team === "mafia") {
+        title.textContent = "Odaberi žrtvu za večeras";
+        desc.textContent = "Ako ima više mafijaša, glasovi se sabiraju.";
+        selectable = alive.filter(p => ROLES[p.role].team !== "mafia");
+    } else if (player.role === "doktor") {
+        title.textContent = "Koga želiš spasiti večeras?";
+        desc.textContent = "Možeš zaštititi i sebe.";
+    } else if (player.role === "policajac") {
+        title.textContent = "Koga želiš provjeriti?";
+        desc.textContent = "Odmah ćeš vidjeti da li je osoba član Mafije.";
+        selectable = alive.filter(p => p.id !== player.id);
+    } else {
+        title.textContent = "Koga najviše sumnjičiš?";
+        desc.textContent = "Tvoja tajna bilješka (ne utiče na igru – služi da se ne otkrije ko ima posebnu ulogu).";
+        selectable = alive.filter(p => p.id !== player.id);
+    }
+
+    targetsEl.innerHTML = selectable.map(t => `
+        <button type="button" class="target-btn" data-id="${t.id}" onclick="selectNightTarget(${t.id})">
+            ${escapeHtml(t.name)}
+        </button>
+    `).join("");
+}
+
+function selectNightTarget(targetId) {
+    const player = state.nightQueue[state.nightIndex];
+    const buttons = document.querySelectorAll("#night-targets .target-btn");
+
+    if (player.role === "policajac") {
+        if (state.selectedTargetId !== null) return; // Jedna provjera po noći
+        state.selectedTargetId = targetId;
+        buttons.forEach(b => {
+            b.disabled = true;
+            if (Number(b.dataset.id) === targetId) b.classList.add("selected");
+        });
+
+        const target = state.players.find(p => p.id === targetId);
+        const isDetectedMafia = target.role === "mafija"; // Kum izgleda nevino!
+        const resBox = document.getElementById("police-result");
+        resBox.className = `result-box ${isDetectedMafia ? "result-mafia" : "result-safe"}`;
+        resBox.textContent = isDetectedMafia
+            ? `🚨 ${target.name} JE MAFIJA!`
+            : `✅ ${target.name} NIJE MAFIJA.`;
+        resBox.classList.remove("hidden");
+        document.getElementById("btn-night-confirm").classList.remove("hidden");
+        return;
+    }
+
+    state.selectedTargetId = targetId;
+    buttons.forEach(b => b.classList.toggle("selected", Number(b.dataset.id) === targetId));
+    document.getElementById("btn-night-confirm").classList.remove("hidden");
+}
+
+function finishNightTurn() {
+    const player = state.nightQueue[state.nightIndex];
+    const info = ROLES[player.role];
+
+    if (info.team === "mafia" && state.selectedTargetId !== null) {
+        state.nightMafiaVotes.push(state.selectedTargetId);
+    } else if (player.role === "doktor") {
+        state.nightDoctorSave = state.selectedTargetId;
+    }
+
+    state.nightIndex++;
+    if (state.nightIndex < state.nightQueue.length) {
+        loadNightCover();
+    } else {
+        resolvePassNight();
+    }
+}
+
+function resolvePassNight() {
+    const victimId = pickTopVoted(state.nightMafiaVotes);
+    let killedPlayer = null;
+    let saved = false;
+
+    if (victimId !== null) {
+        if (victimId === state.nightDoctorSave) {
+            saved = true;
+        } else {
+            killedPlayer = state.players.find(p => p.id === victimId);
+            if (killedPlayer) killedPlayer.alive = false;
+        }
+    }
+
+    if (checkWinner()) return;
+
+    document.getElementById("morning-round-badge").textContent = `☀️ DAN ${state.round}`;
+    if (killedPlayer) {
+        document.getElementById("morning-icon").textContent = "💀";
+        document.getElementById("morning-title").textContent = `${killedPlayer.name} je eliminisan!`;
+        document.getElementById("morning-text").textContent =
+            `Grad se probudio u šoku. ${killedPlayer.name} nije preživio noć. Njegova uloga: ${ROLES[killedPlayer.role].icon} ${ROLES[killedPlayer.role].name}.`;
+    } else if (saved) {
+        document.getElementById("morning-icon").textContent = "🩺";
+        document.getElementById("morning-title").textContent = "Doktor je spasio grad!";
+        document.getElementById("morning-text").textContent =
+            "Mafija je napala tokom noći, ali je Doktor reagovao na vrijeme. Svi su živi!";
+    } else {
+        document.getElementById("morning-icon").textContent = "🌅";
+        document.getElementById("morning-title").textContent = "Mirna noć u Gradačcu";
+        document.getElementById("morning-text").textContent = "Niko nije stradao tokom noći.";
+    }
+
+    const alive = state.players.filter(p => p.alive);
+    document.getElementById("alive-count").textContent = alive.length;
+    document.getElementById("morning-alive-list").innerHTML = alive
+        .map(p => `<span class="alive-pill">${escapeHtml(p.name)}</span>`).join("");
+
+    resetTimer("day", 120);
+    showScreen("screen-morning");
+}
+
+// --- NAČIN 1: GLASANJE ---
+function startVoting() {
+    stopAllTimers();
+    state.voteQueue = state.players.filter(p => p.alive);
+    state.voteIndex = 0;
+    state.votes = {};
+    showScreen("screen-vote");
+    loadVoteCover();
+}
+
+function loadVoteCover() {
+    const voter = state.voteQueue[state.voteIndex];
+    document.getElementById("vote-player-name").textContent = voter.name;
+    document.getElementById("vote-cover").classList.remove("hidden");
+    document.getElementById("vote-action").classList.add("hidden");
+}
+
+function openVoteChoices() {
+    const voter = state.voteQueue[state.voteIndex];
+    document.getElementById("vote-cover").classList.add("hidden");
+    document.getElementById("vote-action").classList.remove("hidden");
+
+    const targets = state.players.filter(p => p.alive && p.id !== voter.id);
+    document.getElementById("vote-targets").innerHTML = targets.map(t => `
+        <button type="button" class="target-btn" onclick="castVote(${t.id})">
+            ${escapeHtml(t.name)}
+        </button>
+    `).join("");
+}
+
+function castVote(targetId) {
+    if (targetId !== null) {
+        state.votes[targetId] = (state.votes[targetId] || 0) + 1;
+    }
+    state.voteIndex++;
+    if (state.voteIndex < state.voteQueue.length) {
+        loadVoteCover();
+    } else {
+        resolveVoting();
+    }
+}
+
+function resolveVoting() {
+    const entries = Object.entries(state.votes).sort((a, b) => b[1] - a[1]);
+    let eliminated = null;
+
+    if (entries.length > 0) {
+        const topCount = entries[0][1];
+        const tied = entries.filter(e => e[1] === topCount);
+        if (tied.length === 1) {
+            eliminated = state.players.find(p => p.id === Number(entries[0][0]));
+            eliminated.alive = false;
+        }
+    }
+
+    if (eliminated && eliminated.role === "luda") {
+        showGameOver("🃏", "LUDA JE POBIJEDILA!", `${eliminated.name} (Luda) je uspio prevariti cijeli grad da ga izglasa!`);
+        return;
+    }
+
+    if (checkWinner()) return;
+
+    if (eliminated) {
+        document.getElementById("vote-res-icon").textContent = "⚖️";
+        document.getElementById("vote-res-title").textContent = `${eliminated.name} je izbačen!`;
+        document.getElementById("vote-res-text").textContent =
+            `Građani su donijeli presudu. ${eliminated.name} je bio: ${ROLES[eliminated.role].icon} ${ROLES[eliminated.role].name}.`;
+    } else {
+        document.getElementById("vote-res-icon").textContent = "🤝";
+        document.getElementById("vote-res-title").textContent = "Neriješeno glasanje";
+        document.getElementById("vote-res-text").textContent = "Niko nije dobio većinu glasova. Svi ostaju u igri.";
+    }
+
+    const tallyEl = document.getElementById("vote-tally-list");
+    if (entries.length === 0) {
+        tallyEl.innerHTML = `<div class="tally-row"><span>Svi su preskočili glasanje</span><strong>0</strong></div>`;
+    } else {
+        tallyEl.innerHTML = entries.map(([id, count]) => {
+            const p = state.players.find(x => x.id === Number(id));
+            return `<div class="tally-row"><span>${escapeHtml(p.name)}</span><strong>${count} glas(a)</strong></div>`;
+        }).join("");
+    }
+
+    state.round++;
+    showScreen("screen-vote-result");
+}
+
+// --- NAČIN 2: NARATOROVA KONTROLNA TABLA ---
+function openNarratorDashboard() {
+    showScreen("screen-narrator");
+    switchNarratorTab("night");
+    refreshNarratorUI();
+}
+
+function switchNarratorTab(tab) {
+    ["night", "day", "players"].forEach(t => {
+        document.getElementById(`narrator-panel-${t}`).classList.toggle("hidden", t !== tab);
+        document.getElementById(`tab-n-${t}`).classList.toggle("active", t === tab);
+    });
+    refreshNarratorUI();
+}
+
+function toggleNarratorPrivacy() {
+    state.narratorPrivacy = !state.narratorPrivacy;
+    document.getElementById("btn-privacy").textContent = state.narratorPrivacy ? "👁️ Prikaži" : "👁️ Sakrij";
+    refreshNarratorUI();
+}
+
+function refreshNarratorUI() {
+    document.getElementById("narrator-round-badge").textContent = `🎙️ RUNDA ${state.round}`;
+    const alive = state.players.filter(p => p.alive);
+    const hasDoktor = alive.some(p => p.role === "doktor");
+    const hasPolicajac = alive.some(p => p.role === "policajac");
+
+    document.getElementById("n-step-doktor").classList.toggle("hidden", !hasDoktor);
+    document.getElementById("n-step-policajac").classList.toggle("hidden", !hasPolicajac);
+
+    const optionsHtml = `<option value="">-- Odaberi igrača --</option>` +
+        alive.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
+
+    document.getElementById("n-mafia-target").innerHTML = optionsHtml;
+    document.getElementById("n-doktor-target").innerHTML = optionsHtml;
+    document.getElementById("n-policajac-target").innerHTML = optionsHtml;
+    document.getElementById("n-police-hint").classList.add("hidden");
+
+    // Dan - dugmad za izbacivanje
+    document.getElementById("n-day-vote-list").innerHTML = alive.map(p => `
+        <button type="button" class="target-btn" onclick="narratorEliminateDay(${p.id})">
+            ${escapeHtml(p.name)}
+        </button>
+    `).join("");
+
+    // Lista svih igrača za naratora
+    document.getElementById("narrator-players-list").innerHTML = state.players.map(p => {
+        const r = ROLES[p.role];
+        return `
+            <div class="narrator-row ${p.alive ? "" : "dead"}">
+                <div>
+                    <strong>${escapeHtml(p.name)}</strong><br>
+                    <small class="${state.narratorPrivacy ? "blur-role" : ""}">${r.icon} ${r.name}</small>
+                </div>
+                <button type="button" class="btn-small" onclick="togglePlayerAlive(${p.id})">
+                    ${p.alive ? "Živ ✅" : "Ispao 💀"}
+                </button>
+            </div>
+        `;
+    }).join("");
+}
+
+function updateNarratorPoliceHint() {
+    const val = document.getElementById("n-policajac-target").value;
+    const hint = document.getElementById("n-police-hint");
+    if (!val) {
+        hint.classList.add("hidden");
+        return;
+    }
+    const target = state.players.find(p => p.id === Number(val));
+    const isMafia = target.role === "mafija";
+    hint.className = `police-hint ${isMafia ? "result-mafia" : "result-safe"}`;
+    hint.textContent = isMafia
+        ? `Pokaži Policajcu: DA (Mafija)`
+        : `Pokaži Policajcu: NE (Nije Mafija${target.role === "kum" ? " – jer je Kum!" : ""})`;
+    hint.classList.remove("hidden");
+}
+
+function resolveNarratorNight() {
+    const mafiaId = document.getElementById("n-mafia-target").value;
+    const doktorId = document.getElementById("n-doktor-target").value;
+    const banner = document.getElementById("narrator-morning-banner");
+
+    if (mafiaId !== "" && mafiaId === doktorId) {
+        document.getElementById("n-morning-title").textContent = "🩺 Doktor je spasio žrtvu!";
+        document.getElementById("n-morning-text").textContent = "Proglasi jutro: Niko nije stradao tokom noći.";
+    } else if (mafiaId !== "") {
+        const victim = state.players.find(p => p.id === Number(mafiaId));
+        victim.alive = false;
+        if (checkWinner()) return;
+        document.getElementById("n-morning-title").textContent = `💀 ${victim.name} je eliminisan`;
+        document.getElementById("n-morning-text").textContent = `Proglasi jutro i pređi na tab Dan za raspravu.`;
+    } else {
+        document.getElementById("n-morning-title").textContent = "🌅 Mirna noć";
+        document.getElementById("n-morning-text").textContent = "Niko nije odabran za eliminaciju.";
+    }
+
+    banner.classList.remove("hidden");
+    refreshNarratorUI();
+}
+
+function narratorEliminateDay(playerId) {
+    const p = state.players.find(x => x.id === playerId);
+    if (!confirm(`Izbaciti igrača ${p.name} dnevnim glasanjem?`)) return;
+    p.alive = false;
+
+    if (p.role === "luda") {
+        showGameOver("🃏", "LUDA JE POBIJEDILA!", `${p.name} (Luda) je izglasan tokom dana!`);
+        return;
+    }
+    if (checkWinner()) return;
+
+    state.round++;
+    document.getElementById("narrator-morning-banner").classList.add("hidden");
+    switchNarratorTab("night");
+}
+
+function narratorSkipDay() {
+    state.round++;
+    document.getElementById("narrator-morning-banner").classList.add("hidden");
+    switchNarratorTab("night");
+}
+
+function togglePlayerAlive(playerId) {
+    const p = state.players.find(x => x.id === playerId);
+    p.alive = !p.alive;
+    if (!checkWinner()) refreshNarratorUI();
+}
+
+// --- PROVJERA POBJEDNIKA ---
+function checkWinner() {
+    const alive = state.players.filter(p => p.alive);
+    const aliveMafia = alive.filter(p => ROLES[p.role].team === "mafia").length;
+    const aliveOthers = alive.length - aliveMafia;
+
+    if (aliveMafia === 0) {
+        showGameOver("🏆", "POBJEDA GRAĐANA!", "Svi članovi Mafije su otkriveni. Gradačac ponovo mirno spava!");
+        return true;
+    }
+    if (aliveMafia >= aliveOthers) {
+        showGameOver("🕶️", "POBJEDA MAFIJE!", "Mafija je preuzela kontrolu nad Gradačcem.");
+        return true;
+    }
+    return false;
+}
+
+function showGameOver(icon, title, desc) {
+    stopAllTimers();
+    document.getElementById("gameover-icon").textContent = icon;
+    document.getElementById("gameover-title").textContent = title;
+    document.getElementById("gameover-desc").textContent = desc;
+
+    document.getElementById("gameover-roles").innerHTML = state.players.map(p => {
+        const r = ROLES[p.role];
+        return `
+            <div class="narrator-row ${p.alive ? "" : "dead"}">
+                <strong>${escapeHtml(p.name)}</strong>
+                <span>${r.icon} ${r.name}</span>
+            </div>
+        `;
+    }).join("");
+
+    showScreen("screen-gameover");
+}
+
+function restartSamePlayers() {
+    startGame();
+}
+
+function goHome() {
+    stopAllTimers();
+    showScreen("screen-home");
+}
+
+function confirmExit() {
+    if (confirm("Vratiti se na početni meni? Trenutna igra će biti prekinuta.")) {
+        goHome();
+    }
+}
+
+// --- TAJMER ---
+function renderTimer(key) {
+    const sec = timers[key].seconds;
+    const m = String(Math.floor(sec / 60)).padStart(2, "0");
+    const s = String(sec % 60).padStart(2, "0");
+    document.getElementById(`${key}-timer`).textContent = `${m}:${s}`;
+}
+
+function toggleTimer(key) {
+    const t = timers[key];
+    const btn = document.getElementById(`${key}-timer-btn`);
+    if (t.interval) {
+        clearInterval(t.interval);
+        t.interval = null;
+        btn.textContent = "Pokreni";
+    } else {
+        btn.textContent = "Pauza";
+        t.interval = setInterval(() => {
+            if (t.seconds > 0) {
+                t.seconds--;
+                renderTimer(key);
+            } else {
+                clearInterval(t.interval);
+                t.interval = null;
+                btn.textContent = "Isteklo!";
+            }
+        }, 1000);
+    }
+}
+
+function addTimerSeconds(key, delta) {
+    timers[key].seconds += delta;
+    renderTimer(key);
+}
+
+function resetTimer(key, sec) {
+    if (timers[key].interval) {
+        clearInterval(timers[key].interval);
+        timers[key].interval = null;
+    }
+    timers[key].seconds = sec;
+    document.getElementById(`${key}-timer-btn`).textContent = "Pokreni";
+    renderTimer(key);
+}
+
+function stopAllTimers() {
+    Object.keys(timers).forEach(k => {
+        if (timers[k].interval) {
+            clearInterval(timers[k].interval);
+            timers[k].interval = null;
+        }
+    });
+}
+
+// --- POMOĆNE FUNKCIJE ---
+function shuffleArray(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+}
+
+function pickTopVoted(ids) {
+    if (!ids.length) return null;
+    const counts = {};
+    ids.forEach(id => counts[id] = (counts[id] || 0) + 1);
+    const max = Math.max(...Object.values(counts));
+    const top = Object.keys(counts).filter(k => counts[k] === max).map(Number);
+    return top[Math.floor(Math.random() * top.length)];
+}
+
+function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+}

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Gradačačka Mafija">
+    <meta name="theme-color" content="#0b0c10">
+    <link rel="manifest" href="/manifest.json">
+    <title>Gradačačka Mafija</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="app-shell">
+        <!-- 1. POČETNI EKRAN -->
+        <section id="screen-home" class="screen active">
+            <header class="hero">
+                <div class="badge-kula">🏰 NOIR EDITION</div>
+                <h1>GRADAČAČKA<br><span>MAFIJA</span></h1>
+                <p class="subtitle">Noć pada na grad. Nikome ne vjeruj.</p>
+            </header>
+
+            <div class="card">
+                <label class="section-label">Način igranja</label>
+                <div class="mode-grid">
+                    <button type="button" class="mode-btn active" data-mode="pass" onclick="selectMode('pass')">
+                        <span class="mode-icon">📱</span>
+                        <strong>Od ruke do ruke</strong>
+                        <small>Mobitel vodi igru i glasanje</small>
+                    </button>
+                    <button type="button" class="mode-btn" data-mode="narrator" onclick="selectMode('narrator')">
+                        <span class="mode-icon">🎙️</span>
+                        <strong>Uz Naratora</strong>
+                        <small>Voditelj kontroliše igru</small>
+                    </button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="row-between">
+                    <label class="section-label">Igrači (<span id="player-count">0</span>)</label>
+                    <button type="button" class="text-btn" onclick="clearPlayers()">Očisti sve</button>
+                </div>
+                <p class="hint" id="mode-hint">Dodaj najmanje 4 igrača. Imena se pamte na telefonu.</p>
+                <div class="input-row">
+                    <input type="text" id="player-input" placeholder="Unesi ime igrača..." maxlength="20" autocomplete="off">
+                    <button type="button" class="btn-add" onclick="addPlayer()">+</button>
+                </div>
+                <ul id="player-list" class="player-chips"></ul>
+            </div>
+
+            <div class="card">
+                <label class="section-label">Postavke uloga</label>
+
+                <div class="setting-row">
+                    <div>
+                        <strong>Broj Mafijaša</strong>
+                        <small>Uključuje i Kuma ako je aktivan</small>
+                    </div>
+                    <div class="stepper">
+                        <button type="button" onclick="changeMafiaCount(-1)">−</button>
+                        <span id="mafia-count-val">1</span>
+                        <button type="button" onclick="changeMafiaCount(1)">+</button>
+                    </div>
+                </div>
+
+                <div class="toggle-list">
+                    <label class="toggle-row">
+                        <span>🩺 Doktor <small>(spašava noću)</small></span>
+                        <input type="checkbox" id="role-doktor" checked>
+                    </label>
+                    <label class="toggle-row">
+                        <span>🕵️ Policajac <small>(provjerava igrače)</small></span>
+                        <input type="checkbox" id="role-policajac" checked>
+                    </label>
+                    <label class="toggle-row">
+                        <span>👑 Kum <small>(nevidljiv za Policajca)</small></span>
+                        <input type="checkbox" id="role-kum">
+                    </label>
+                    <label class="toggle-row">
+                        <span>🃏 Luda <small>(pobjeđuje ako je izglasaju)</small></span>
+                        <input type="checkbox" id="role-luda">
+                    </label>
+                </div>
+            </div>
+
+            <div id="home-error" class="error-banner hidden"></div>
+            <button type="button" class="btn-primary" onclick="startGame()">ZAPOČNI IGRU</button>
+        </section>
+
+        <!-- 2. PODJELA ULOGA -->
+        <section id="screen-reveal" class="screen">
+            <div class="top-bar">
+                <span class="pill" id="reveal-progress">Igrač 1 / 5</span>
+                <button type="button" class="text-btn" onclick="confirmExit()">Prekini</button>
+            </div>
+
+            <div class="center-stage">
+                <p class="eyebrow">PREDAJ TELEFON IGRAČU</p>
+                <h2 id="reveal-player-name" class="big-name">Ime</h2>
+
+                <div class="role-card-wrap" onclick="toggleRevealCard()">
+                    <div id="role-card" class="role-card">
+                        <div class="role-face role-front">
+                            <div class="tap-ring">👆</div>
+                            <h3>Dodirni za ulogu</h3>
+                            <p>Pazi da niko ne gleda u ekran</p>
+                        </div>
+                        <div class="role-face role-back" id="role-back-face">
+                            <div id="role-icon" class="role-emoji">🕶️</div>
+                            <span id="role-team-badge" class="team-badge">MAFIJA</span>
+                            <h3 id="role-title">Mafija</h3>
+                            <p id="role-desc" class="role-desc"></p>
+                            <div id="role-teammates" class="teammates-box hidden"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" id="btn-next-reveal" class="btn-primary hidden" onclick="nextReveal()">SAKRIJ I PREDAJ DALJE</button>
+        </section>
+
+        <!-- 3. NOĆNA FAZA (NAČIN 1: OD RUKE DO RUKE) -->
+        <section id="screen-pass-night" class="screen">
+            <div class="top-bar">
+                <span class="pill pill-night" id="night-round-badge">🌙 NOĆ 1</span>
+                <button type="button" class="text-btn" onclick="confirmExit()">Prekini</button>
+            </div>
+
+            <!-- Zaštitni ekran prije poteza -->
+            <div id="night-cover" class="center-stage">
+                <div class="moon-glow">🌙</div>
+                <p class="eyebrow">NOĆNI POTEZ • PREDAJ TELEFON</p>
+                <h2 id="night-player-name" class="big-name">Ime</h2>
+                <p class="hint center">Svaki igrač uzima telefon kako bi identiteti ostali tajni.</p>
+                <button type="button" class="btn-primary" onclick="openNightAction()">OTVORI MOJ POTEZ</button>
+            </div>
+
+            <!-- Ekran za akciju -->
+            <div id="night-action" class="hidden">
+                <div class="card action-header">
+                    <span id="night-role-tag" class="team-badge">ULOGA</span>
+                    <h3 id="night-action-title">Tvoj potez</h3>
+                    <p id="night-action-desc" class="hint"></p>
+                </div>
+
+                <div id="police-result" class="result-box hidden"></div>
+                <div id="night-targets" class="target-grid"></div>
+
+                <button type="button" id="btn-night-confirm" class="btn-primary hidden" onclick="finishNightTurn()">SAKRIJ I PREDAJ DALJE</button>
+            </div>
+        </section>
+
+        <!-- 4. JUTARNJI IZVJEŠTAJ I DISKUSIJA (NAČIN 1) -->
+        <section id="screen-morning" class="screen">
+            <div class="top-bar">
+                <span class="pill pill-day" id="morning-round-badge">☀️ DAN 1</span>
+                <button type="button" class="text-btn" onclick="confirmExit()">Prekini</button>
+            </div>
+
+            <div class="card morning-card">
+                <div id="morning-icon" class="big-emoji">🌅</div>
+                <h2 id="morning-title">Jutro u Gradačcu</h2>
+                <p id="morning-text" class="morning-text"></p>
+            </div>
+
+            <div class="card timer-card">
+                <label class="section-label">Tajmer za raspravu</label>
+                <div id="day-timer" class="timer-display">02:00</div>
+                <div class="timer-controls">
+                    <button type="button" class="btn-secondary" onclick="toggleTimer('day')" id="day-timer-btn">Pokreni</button>
+                    <button type="button" class="btn-secondary" onclick="addTimerSeconds('day', 30)">+30s</button>
+                    <button type="button" class="btn-secondary" onclick="resetTimer('day', 120)">Reset</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <label class="section-label">Živi igrači (<span id="alive-count">0</span>)</label>
+                <div id="morning-alive-list" class="alive-pills"></div>
+            </div>
+
+            <button type="button" class="btn-primary" onclick="startVoting()">ZAPOČNI GLASANJE</button>
+        </section>
+
+        <!-- 5. GLASANJE OD RUKE DO RUKE (NAČIN 1) -->
+        <section id="screen-vote" class="screen">
+            <div class="top-bar">
+                <span class="pill pill-day">🗳️ GLASANJE</span>
+                <button type="button" class="text-btn" onclick="confirmExit()">Prekini</button>
+            </div>
+
+            <div id="vote-cover" class="center-stage">
+                <div class="moon-glow">🗳️</div>
+                <p class="eyebrow">TAJNO GLASANJE • PREDAJ TELEFON</p>
+                <h2 id="vote-player-name" class="big-name">Ime</h2>
+                <button type="button" class="btn-primary" onclick="openVoteChoices()">GLASAJ</button>
+            </div>
+
+            <div id="vote-action" class="hidden">
+                <div class="card action-header">
+                    <h3>Koga želiš izbaciti iz grada?</h3>
+                    <p class="hint">Odaberi osumnjičenog ili preskoči glasanje.</p>
+                </div>
+                <div id="vote-targets" class="target-grid"></div>
+                <button type="button" class="btn-secondary full-w" onclick="castVote(null)">Preskoči glasanje (Suzdržan)</button>
+            </div>
+        </section>
+
+        <!-- 6. REZULTAT GLASANJA (NAČIN 1) -->
+        <section id="screen-vote-result" class="screen">
+            <div class="top-bar">
+                <span class="pill pill-day">📊 REZULTATI</span>
+                <button type="button" class="text-btn" onclick="confirmExit()">Prekini</button>
+            </div>
+
+            <div class="card morning-card">
+                <div id="vote-res-icon" class="big-emoji">⚖️</div>
+                <h2 id="vote-res-title">Odluka grada</h2>
+                <p id="vote-res-text" class="morning-text"></p>
+            </div>
+
+            <div class="card">
+                <label class="section-label">Raspored glasova</label>
+                <div id="vote-tally-list" class="tally-list"></div>
+            </div>
+
+            <button type="button" class="btn-primary" onclick="startPassNight()">NASTAVI NA NOĆ</button>
+        </section>
+
+        <!-- 7. NARATOROVA KONTROLNA TABLA (NAČIN 2) -->
+        <section id="screen-narrator" class="screen">
+            <div class="top-bar">
+                <span class="pill pill-night" id="narrator-round-badge">🎙️ RUNDA 1</span>
+                <div class="top-actions">
+                    <button type="button" class="btn-small" id="btn-privacy" onclick="toggleNarratorPrivacy()">👁️ Sakrij</button>
+                    <button type="button" class="text-btn" onclick="confirmExit()">Prekini</button>
+                </div>
+            </div>
+
+            <div class="tab-bar">
+                <button type="button" class="tab-btn active" id="tab-n-night" onclick="switchNarratorTab('night')">🌙 Noć</button>
+                <button type="button" class="tab-btn" id="tab-n-day" onclick="switchNarratorTab('day')">☀️ Dan</button>
+                <button type="button" class="tab-btn" id="tab-n-players" onclick="switchNarratorTab('players')">👥 Igrači</button>
+            </div>
+
+            <!-- Narator: NOĆ -->
+            <div id="narrator-panel-night">
+                <div class="card script-card">
+                    <p class="script-quote">„Grad Gradačac tone u san. Svi zatvorite oči...“</p>
+
+                    <div class="narrator-step">
+                        <label>1. 🔴 Mafija se budi i bira žrtvu:</label>
+                        <select id="n-mafia-target" class="select-input"></select>
+                    </div>
+
+                    <div class="narrator-step" id="n-step-doktor">
+                        <label>2. 🩺 Doktor se budi i spašava:</label>
+                        <select id="n-doktor-target" class="select-input"></select>
+                    </div>
+
+                    <div class="narrator-step" id="n-step-policajac">
+                        <label>3. 🕵️ Policajac provjerava igrača:</label>
+                        <select id="n-policajac-target" class="select-input" onchange="updateNarratorPoliceHint()"></select>
+                        <div id="n-police-hint" class="police-hint hidden"></div>
+                    </div>
+
+                    <button type="button" class="btn-primary" onclick="resolveNarratorNight()">OBJAVI JUTRO</button>
+                </div>
+
+                <div id="narrator-morning-banner" class="card morning-card hidden">
+                    <h3 id="n-morning-title"></h3>
+                    <p id="n-morning-text" class="morning-text"></p>
+                </div>
+            </div>
+
+            <!-- Narator: DAN -->
+            <div id="narrator-panel-day" class="hidden">
+                <div class="card timer-card">
+                    <label class="section-label">Tajmer za raspravu</label>
+                    <div id="narrator-timer" class="timer-display">02:00</div>
+                    <div class="timer-controls">
+                        <button type="button" class="btn-secondary" onclick="toggleTimer('narrator')" id="narrator-timer-btn">Pokreni</button>
+                        <button type="button" class="btn-secondary" onclick="addTimerSeconds('narrator', 30)">+30s</button>
+                        <button type="button" class="btn-secondary" onclick="resetTimer('narrator', 120)">Reset</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <label class="section-label">Dnevno glasanje (uživo)</label>
+                    <p class="hint">Odaberi igrača kojeg su građani izglasali:</p>
+                    <div id="n-day-vote-list" class="target-grid"></div>
+                    <button type="button" class="btn-secondary full-w" onclick="narratorSkipDay()">Niko nije izbačen → Sljedeća noć</button>
+                </div>
+            </div>
+
+            <!-- Narator: PREGLED IGRAČA -->
+            <div id="narrator-panel-players" class="hidden">
+                <div class="card">
+                    <label class="section-label">Tajni spisak uloga</label>
+                    <p class="hint">Dodirni status ako želiš ručno vratiti ili izbaciti igrača.</p>
+                    <div id="narrator-players-list" class="narrator-list"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 8. KRAJ IGRE -->
+        <section id="screen-gameover" class="screen">
+            <div class="center-stage">
+                <div id="gameover-icon" class="big-emoji">🏆</div>
+                <p class="eyebrow">KRAJ PARTIJE</p>
+                <h2 id="gameover-title" class="big-name">Pobjeda!</h2>
+                <p id="gameover-desc" class="subtitle"></p>
+            </div>
+
+            <div class="card">
+                <label class="section-label">Otkrivene uloge</label>
+                <div id="gameover-roles" class="narrator-list"></div>
+            </div>
+
+            <div class="btn-stack">
+                <button type="button" class="btn-primary" onclick="restartSamePlayers()">NOVA IGRA (ISTI IGRAČI)</button>
+                <button type="button" class="btn-secondary full-w" onclick="goHome()">GLAVNI MENI</button>
+            </div>
+        </section>
+    </div>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
