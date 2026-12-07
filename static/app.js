@@ -212,6 +212,9 @@ function startGame() {
     state.round = 1;
     state.revealIndex = 0;
     state.lastDoctorSave = null;
+    state.nightMafiaVotes = [];
+    state.nightDoctorSave = null;
+    state.selectedTargetId = null;
     stopAllTimers();
 
     loadRevealCard();
@@ -222,11 +225,14 @@ function loadRevealCard() {
     const player = state.players[state.revealIndex];
     const info = ROLES[player.role];
     state.cardFlipped = false;
+    state.selectedTargetId = null;
 
     document.getElementById("reveal-progress").textContent = `Igrač ${state.revealIndex + 1} / ${state.players.length}`;
     document.getElementById("reveal-player-name").textContent = player.name;
     document.getElementById("role-card").classList.remove("flipped");
     document.getElementById("btn-next-reveal").classList.add("hidden");
+    document.getElementById("reveal-action-box").classList.add("hidden");
+    document.getElementById("reveal-police-result").classList.add("hidden");
 
     document.getElementById("role-icon").textContent = info.icon;
     document.getElementById("role-title").textContent = info.name;
@@ -255,24 +261,154 @@ function toggleRevealCard() {
     if (state.cardFlipped) return;
     state.cardFlipped = true;
     document.getElementById("role-card").classList.add("flipped");
+
     const btn = document.getElementById("btn-next-reveal");
-    btn.textContent = state.revealIndex === state.players.length - 1
-        ? (state.mode === "pass" ? "ZAPOČNI PRVU NOĆ" : "PREDAJ TELEFON NARATORU")
+    const isLast = state.revealIndex === state.players.length - 1;
+    btn.textContent = isLast
+        ? (state.mode === "pass" ? "OBJAVI PRVO JUTRO" : "PREDAJ TELEFON NARATORU")
         : "SAKRIJ I PREDAJ DALJE";
-    btn.classList.remove("hidden");
+
+    if (state.mode === "narrator") {
+        btn.classList.remove("hidden");
+        return;
+    }
+
+    // Način "Od ruke do ruke": odmah odigraj Noć 1 pri otvaranju kartice
+    const player = state.players[state.revealIndex];
+    const info = ROLES[player.role];
+    const titleEl = document.getElementById("reveal-action-title");
+    const descEl = document.getElementById("reveal-action-desc");
+    const targetsEl = document.getElementById("reveal-targets");
+
+    document.getElementById("reveal-action-box").classList.remove("hidden");
+
+    if (info.team === "mafia" || player.role === "doktor" || player.role === "policajac") {
+        let selectable = state.players;
+        if (info.team === "mafia") {
+            titleEl.textContent = "Noć 1: Odaberi žrtvu";
+            descEl.textContent = "Koga Mafija napada prve noći?";
+            selectable = state.players.filter(p => ROLES[p.role].team !== "mafia");
+        } else if (player.role === "doktor") {
+            titleEl.textContent = "Noć 1: Koga spašavaš?";
+            descEl.textContent = "Možeš zaštititi bilo koga, uključujući i sebe.";
+        } else {
+            titleEl.textContent = "Noć 1: Koga provjeravaš?";
+            descEl.textContent = "Odmah saznaješ da li je osoba Mafija.";
+            selectable = state.players.filter(p => p.id !== player.id);
+        }
+
+        targetsEl.innerHTML = selectable.map(t => `
+            <button type="button" class="target-btn" data-id="${t.id}" onclick="selectRevealTarget(${t.id})">
+                ${escapeHtml(t.name)}
+            </button>
+        `).join("");
+    } else {
+        renderMathChallenge("reveal-targets", titleEl, descEl, () => {
+            btn.classList.remove("hidden");
+        });
+    }
+}
+
+function selectRevealTarget(targetId) {
+    const player = state.players[state.revealIndex];
+    const buttons = document.querySelectorAll("#reveal-targets .target-btn");
+
+    if (player.role === "policajac") {
+        if (state.selectedTargetId !== null) return;
+        state.selectedTargetId = targetId;
+        buttons.forEach(b => {
+            b.disabled = true;
+            if (Number(b.dataset.id) === targetId) b.classList.add("selected");
+        });
+
+        const target = state.players.find(p => p.id === targetId);
+        const isDetectedMafia = target.role === "mafija";
+        const resBox = document.getElementById("reveal-police-result");
+        resBox.className = `result-box ${isDetectedMafia ? "result-mafia" : "result-safe"}`;
+        resBox.textContent = isDetectedMafia
+            ? `🚨 ${target.name} JE MAFIJA!`
+            : `✅ ${target.name} NIJE MAFIJA.`;
+        resBox.classList.remove("hidden");
+        document.getElementById("btn-next-reveal").classList.remove("hidden");
+        return;
+    }
+
+    state.selectedTargetId = targetId;
+    buttons.forEach(b => b.classList.toggle("selected", Number(b.dataset.id) === targetId));
+    document.getElementById("btn-next-reveal").classList.remove("hidden");
 }
 
 function nextReveal() {
+    if (state.mode === "pass") {
+        const player = state.players[state.revealIndex];
+        const info = ROLES[player.role];
+        if (info.team === "mafia" && state.selectedTargetId !== null) {
+            state.nightMafiaVotes.push(state.selectedTargetId);
+        } else if (player.role === "doktor") {
+            state.nightDoctorSave = state.selectedTargetId;
+        }
+    }
+
     state.revealIndex++;
     if (state.revealIndex < state.players.length) {
         loadRevealCard();
     } else {
         if (state.mode === "pass") {
-            startPassNight();
+            resolvePassNight();
         } else {
             openNarratorDashboard();
         }
     }
+}
+
+function renderMathChallenge(containerId, titleEl, descEl, onSolved) {
+    const ops = ["+", "-", "×"];
+    const op = ops[Math.floor(Math.random() * ops.length)];
+    let a, b, ans;
+    if (op === "+") {
+        a = Math.floor(Math.random() * 14) + 3;
+        b = Math.floor(Math.random() * 14) + 2;
+        ans = a + b;
+    } else if (op === "-") {
+        a = Math.floor(Math.random() * 14) + 10;
+        b = Math.floor(Math.random() * 9) + 1;
+        ans = a - b;
+    } else {
+        a = Math.floor(Math.random() * 7) + 2;
+        b = Math.floor(Math.random() * 7) + 2;
+        ans = a * b;
+    }
+
+    const choices = new Set([ans]);
+    while (choices.size < 4) {
+        const offset = Math.floor(Math.random() * 7) - 3;
+        const fake = ans + offset;
+        if (fake >= 0 && fake !== ans) choices.add(fake);
+    }
+    const shuffled = Array.from(choices);
+    shuffleArray(shuffled);
+
+    titleEl.textContent = `Zadatak: ${a} ${op} ${b} = ?`;
+    descEl.textContent = "Riješi zadatak kako niko ne bi znao ko ima posebnu ulogu.";
+
+    const container = document.getElementById(containerId);
+    container.innerHTML = shuffled.map(val => `
+        <button type="button" class="target-btn" data-val="${val}">${val}</button>
+    `).join("");
+
+    container.querySelectorAll(".target-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const val = Number(btn.dataset.val);
+            if (val === ans) {
+                btn.classList.add("correct");
+                container.querySelectorAll(".target-btn").forEach(x => x.disabled = true);
+                onSolved();
+            } else {
+                btn.classList.add("wrong");
+                btn.disabled = true;
+            }
+        });
+    });
 }
 
 // --- NAČIN 1: NOĆNA FAZA (OD RUKE DO RUKE) ---
@@ -329,9 +465,10 @@ function openNightAction() {
         desc.textContent = "Odmah ćeš vidjeti da li je osoba član Mafije.";
         selectable = alive.filter(p => p.id !== player.id);
     } else {
-        title.textContent = "Koga najviše sumnjičiš?";
-        desc.textContent = "Tvoja tajna bilješka (ne utiče na igru – služi da se ne otkrije ko ima posebnu ulogu).";
-        selectable = alive.filter(p => p.id !== player.id);
+        renderMathChallenge("night-targets", title, desc, () => {
+            document.getElementById("btn-night-confirm").classList.remove("hidden");
+        });
+        return;
     }
 
     targetsEl.innerHTML = selectable.map(t => `

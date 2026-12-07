@@ -473,9 +473,21 @@ input[type="text"]:focus, .select-input:focus {
     perspective: 1000px;
     width: 100%;
     max-width: 340px;
-    height: 360px;
-    margin: 0 auto 20px;
+    height: 270px;
+    margin: 0 auto 10px;
     cursor: pointer;
+}
+
+.target-btn.correct {
+    border-color: var(--green);
+    background: rgba(34, 197, 94, 0.2);
+    color: #bbf7d0;
+}
+
+.target-btn.wrong {
+    border-color: var(--red);
+    background: rgba(239, 68, 68, 0.2);
+    color: #fecaca;
 }
 
 .role-card {
