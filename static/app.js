@@ -32,7 +32,7 @@ const ROLES = {
         icon: "💃",
         team: "gradjani",
         teamLabel: "GRAĐANI",
-        desc: "Svake noći posjećuješ jednog igrača i blokiraš mu noćnu moć (napad Mafije ili spašavanje Doktora)."
+        desc: "Svake noći ušutkaš jednog igrača – ne smije pričati tokom dana. Ako Mafija bude izglasana, postaješ nova Mafija!"
     },
     luda: {
         name: "Luda",
@@ -309,8 +309,8 @@ function toggleRevealCard() {
             titleEl.textContent = "Noć 1: Koga spašavaš?";
             descEl.textContent = "Možeš zaštititi bilo koga, uključujući i sebe.";
         } else if (player.role === "dama") {
-            titleEl.textContent = "Noć 1: Koga posjećuješ?";
-            descEl.textContent = "Odabrani igrač neće moći koristiti svoju noćnu moć.";
+            titleEl.textContent = "Noć 1: Koga ušutkavaš?";
+            descEl.textContent = "Odabrani igrač neće smjeti pričati tokom prvog dana.";
             selectable = state.players.filter(p => p.id !== player.id);
         } else {
             titleEl.textContent = "Noć 1: Koga provjeravaš?";
@@ -479,7 +479,10 @@ function openNightAction() {
 
     if (info.team === "mafia") {
         title.textContent = "Odaberi žrtvu za večeras";
-        desc.textContent = "Ako ima više mafijaša, glasovi se sabiraju.";
+        desc.textContent = player.justBecameMafia
+            ? "⚡ Mafija je izglasana – sada si ti nova Mafija! Odaberi žrtvu."
+            : "Ako ima više mafijaša, glasovi se sabiraju.";
+        player.justBecameMafia = false;
         selectable = alive.filter(p => ROLES[p.role].team !== "mafia");
     } else if (player.role === "doktor") {
         title.textContent = "Koga želiš spasiti večeras?";
@@ -489,8 +492,8 @@ function openNightAction() {
         desc.textContent = "Odmah ćeš vidjeti da li je osoba član Mafije.";
         selectable = alive.filter(p => p.id !== player.id);
     } else if (player.role === "dama") {
-        title.textContent = "Koga posjećuješ večeras?";
-        desc.textContent = "Odabrani igrač neće moći koristiti svoju noćnu moć.";
+        title.textContent = "Koga ušutkavaš večeras?";
+        desc.textContent = "Odabrani igrač neće smjeti pričati tokom dana.";
         selectable = alive.filter(p => p.id !== player.id);
     } else {
         renderMathChallenge("night-targets", title, desc, () => {
@@ -556,19 +559,13 @@ function finishNightTurn() {
 }
 
 function resolvePassNight() {
-    const doktor = state.players.find(p => p.role === "doktor" && p.alive);
-    const effectiveDoctorSave = (doktor && doktor.id === state.nightDamaBlock) ? null : state.nightDoctorSave;
-
-    const validMafiaTargets = state.nightMafiaVotes
-        .filter(v => v.voterId !== state.nightDamaBlock)
-        .map(v => v.targetId);
-
-    const victimId = pickTopVoted(validMafiaTargets);
+    const mafiaTargets = state.nightMafiaVotes.map(v => v.targetId);
+    const victimId = pickTopVoted(mafiaTargets);
     let killedPlayer = null;
     let saved = false;
 
     if (victimId !== null) {
-        if (victimId === effectiveDoctorSave) {
+        if (victimId === state.nightDoctorSave) {
             saved = true;
         } else {
             killedPlayer = state.players.find(p => p.id === victimId);
@@ -578,27 +575,32 @@ function resolvePassNight() {
 
     if (checkWinner()) return;
 
+    const silenced = state.nightDamaBlock !== null
+        ? state.players.find(p => p.id === state.nightDamaBlock && p.alive)
+        : null;
+    const silenceMsg = silenced ? ` 🤫 ${silenced.name} je ušutkan i ne smije pričati ovog dana!` : "";
+
     document.getElementById("morning-round-badge").textContent = `☀️ DAN ${state.round}`;
     if (killedPlayer) {
         document.getElementById("morning-icon").textContent = "💀";
         document.getElementById("morning-title").textContent = `${killedPlayer.name} je eliminisan!`;
         document.getElementById("morning-text").textContent =
-            `Grad se probudio u šoku. ${killedPlayer.name} nije preživio noć. Uloga ostaje tajna do kraja igre.`;
+            `Grad se probudio u šoku. ${killedPlayer.name} nije preživio noć. Uloga ostaje tajna do kraja igre.${silenceMsg}`;
     } else if (saved) {
         document.getElementById("morning-icon").textContent = "🩺";
         document.getElementById("morning-title").textContent = "Doktor je spasio grad!";
         document.getElementById("morning-text").textContent =
-            "Mafija je napala tokom noći, ali je Doktor reagovao na vrijeme. Svi su živi!";
+            `Mafija je napala tokom noći, ali je Doktor reagovao na vrijeme. Svi su živi!${silenceMsg}`;
     } else {
         document.getElementById("morning-icon").textContent = "🌅";
         document.getElementById("morning-title").textContent = "Mirna noć u Gradačcu";
-        document.getElementById("morning-text").textContent = "Niko nije stradao tokom noći.";
+        document.getElementById("morning-text").textContent = `Niko nije stradao tokom noći.${silenceMsg}`;
     }
 
     const alive = state.players.filter(p => p.alive);
     document.getElementById("alive-count").textContent = alive.length;
     document.getElementById("morning-alive-list").innerHTML = alive
-        .map(p => `<span class="alive-pill">${escapeHtml(p.name)}</span>`).join("");
+        .map(p => `<span class="alive-pill">${silenced && p.id === silenced.id ? "🤫 " : ""}${escapeHtml(p.name)}</span>`).join("");
 
     resetTimer("day", 120);
     showScreen("screen-morning");
@@ -662,6 +664,14 @@ function resolveVoting() {
     if (eliminated && eliminated.role === "luda") {
         showGameOver("🃏", "LUDA JE POBIJEDILA!", `${eliminated.name} (Luda) je uspio prevariti cijeli grad da ga izglasa!`);
         return;
+    }
+
+    if (eliminated && ROLES[eliminated.role].team === "mafia") {
+        const dama = state.players.find(p => p.alive && p.role === "dama");
+        if (dama) {
+            dama.role = "mafija";
+            dama.justBecameMafia = true;
+        }
     }
 
     if (checkWinner()) return;
@@ -778,16 +788,7 @@ function resolveNarratorNight() {
     const damaId = document.getElementById("n-dama-target").value;
     const banner = document.getElementById("narrator-morning-banner");
 
-    const blockedPlayer = damaId !== "" ? state.players.find(p => p.id === Number(damaId)) : null;
-    const aliveMafia = state.players.filter(p => p.alive && ROLES[p.role].team === "mafia");
-    const mafiaBlocked = blockedPlayer && ROLES[blockedPlayer.role].team === "mafia" && aliveMafia.length === 1;
-    const doktorBlocked = blockedPlayer && blockedPlayer.role === "doktor";
-    const effectiveDoktorId = doktorBlocked ? "" : doktorId;
-
-    if (mafiaBlocked) {
-        document.getElementById("n-morning-title").textContent = "💃 Dama je blokirala Mafiju!";
-        document.getElementById("n-morning-text").textContent = "Proglasi jutro: Niko nije stradao tokom noći.";
-    } else if (mafiaId !== "" && mafiaId === effectiveDoktorId) {
+    if (mafiaId !== "" && mafiaId === doktorId) {
         document.getElementById("n-morning-title").textContent = "🩺 Doktor je spasio žrtvu!";
         document.getElementById("n-morning-text").textContent = "Proglasi jutro: Niko nije stradao tokom noći.";
     } else if (mafiaId !== "") {
@@ -795,10 +796,17 @@ function resolveNarratorNight() {
         victim.alive = false;
         if (checkWinner()) return;
         document.getElementById("n-morning-title").textContent = `💀 ${victim.name} je eliminisan`;
-        document.getElementById("n-morning-text").textContent = `Proglasi jutro i pređi na tab Dan za raspravu.`;
+        document.getElementById("n-morning-text").textContent = "Proglasi jutro i pređi na tab Dan za raspravu.";
     } else {
         document.getElementById("n-morning-title").textContent = "🌅 Mirna noć";
         document.getElementById("n-morning-text").textContent = "Niko nije odabran za eliminaciju.";
+    }
+
+    if (damaId !== "") {
+        const silenced = state.players.find(p => p.id === Number(damaId) && p.alive);
+        if (silenced) {
+            document.getElementById("n-morning-text").textContent += ` 🤫 ${silenced.name} je ušutkan i ne smije pričati ovog dana!`;
+        }
     }
 
     banner.classList.remove("hidden");
@@ -814,6 +822,15 @@ function narratorEliminateDay(playerId) {
         showGameOver("🃏", "LUDA JE POBIJEDILA!", `${p.name} (Luda) je izglasan tokom dana!`);
         return;
     }
+
+    if (ROLES[p.role].team === "mafia") {
+        const dama = state.players.find(x => x.alive && x.role === "dama");
+        if (dama) {
+            dama.role = "mafija";
+            alert(`Mafija je izglasana! ${dama.name} (Dama) postaje nova Mafija i više nema moć ušutkivanja.`);
+        }
+    }
+
     if (checkWinner()) return;
 
     state.round++;
