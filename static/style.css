@@ -36,15 +36,7 @@ html, body {
 }
 
 .ambient-glow {
-    position: fixed;
-    top: -120px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 420px;
-    height: 320px;
-    background: radial-gradient(circle, rgba(224, 159, 36, 0.18) 0%, rgba(7, 7, 9, 0) 70%);
-    pointer-events: none;
-    z-index: 0;
+    display: none;
 }
 
 .app-shell {
