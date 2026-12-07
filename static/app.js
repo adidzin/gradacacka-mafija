@@ -1333,14 +1333,14 @@ function impRenderPlayers() {
 }
 
 function impClampCount() {
-    const maxImp = Math.max(1, Math.floor((impState.playerNames.length - 1) / 2));
-    impState.impostorCount = Math.min(Math.max(1, impState.impostorCount), maxImp);
+    const maxImp = impState.playerNames.length;
+    impState.impostorCount = Math.min(Math.max(0, impState.impostorCount), maxImp);
     document.getElementById("imp-count-val").textContent = impState.impostorCount;
 }
 
 function impChangeCount(delta) {
-    const maxImp = Math.max(1, Math.floor((impState.playerNames.length - 1) / 2));
-    impState.impostorCount = Math.min(Math.max(1, impState.impostorCount + delta), maxImp);
+    const maxImp = impState.playerNames.length;
+    impState.impostorCount = Math.min(Math.max(0, impState.impostorCount + delta), maxImp);
     document.getElementById("imp-count-val").textContent = impState.impostorCount;
 }
 
@@ -1371,7 +1371,7 @@ function startImpostorGame() {
     impState.useHint = document.getElementById("imp-use-hint").checked;
     impState.currentWord = pickUnusedWord();
 
-    const impCount = Math.min(impState.impostorCount, Math.floor((n - 1) / 2));
+    const impCount = Math.min(Math.max(0, impState.impostorCount), n);
     const indices = Array.from({ length: n }, (_, i) => i);
     shuffleArray(indices);
     const impostorIndices = new Set(indices.slice(0, impCount));
@@ -1509,12 +1509,14 @@ function impRevealEnd(voteResult) {
     document.getElementById("imp-res-word").textContent = impState.currentWord.w;
     document.getElementById("imp-res-hint").textContent = `Hint: ${impState.currentWord.h}`;
 
-    document.getElementById("imp-res-impostors").innerHTML = impostors.map(p => `
-        <div class="narrator-row">
-            <strong>${escapeHtml(p.name)}</strong>
-            <span>🎭 Impostor / Varalica</span>
-        </div>
-    `).join("");
+    document.getElementById("imp-res-impostors").innerHTML = impostors.length > 0
+        ? impostors.map(p => `
+            <div class="narrator-row">
+                <strong>${escapeHtml(p.name)}</strong>
+                <span>🎭 Impostor / Varalica</span>
+            </div>
+        `).join("")
+        : `<div class="narrator-row"><strong>Niko!</strong><span>😇 Svi su znali riječ (0 varalica)</span></div>`;
 
     const tallyCard = document.getElementById("imp-res-tally-card");
 
