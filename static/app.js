@@ -27,6 +27,13 @@ const ROLES = {
         teamLabel: "GRAĐANI",
         desc: "Svake noći istražuješ jednog igrača i saznaješ da li pripada Mafiji."
     },
+    dama: {
+        name: "Dama",
+        icon: "💃",
+        team: "gradjani",
+        teamLabel: "GRAĐANI",
+        desc: "Svake noći posjećuješ jednog igrača i blokiraš mu noćnu moć (napad Mafije ili spašavanje Doktora)."
+    },
     luda: {
         name: "Luda",
         icon: "🃏",
@@ -182,6 +189,7 @@ function startGame() {
     const useDoktor = document.getElementById("role-doktor").checked;
     const usePolicajac = document.getElementById("role-policajac").checked;
     const useKum = document.getElementById("role-kum").checked;
+    const useDama = document.getElementById("role-dama").checked;
     const useLuda = document.getElementById("role-luda").checked;
 
     const mafiaSlots = Math.min(state.mafiaCount, Math.floor((n - 1) / 2));
@@ -196,6 +204,7 @@ function startGame() {
 
     if (useDoktor && roleDeck.length < n) roleDeck.push("doktor");
     if (usePolicajac && roleDeck.length < n) roleDeck.push("policajac");
+    if (useDama && roleDeck.length < n) roleDeck.push("dama");
     if (useLuda && roleDeck.length < n) roleDeck.push("luda");
 
     while (roleDeck.length < n) roleDeck.push("gradjanin");
@@ -214,6 +223,7 @@ function startGame() {
     state.lastDoctorSave = null;
     state.nightMafiaVotes = [];
     state.nightDoctorSave = null;
+    state.nightDamaBlock = null;
     state.selectedTargetId = null;
     stopAllTimers();
 
@@ -282,7 +292,7 @@ function toggleRevealCard() {
 
     document.getElementById("reveal-action-box").classList.remove("hidden");
 
-    if (info.team === "mafia" || player.role === "doktor" || player.role === "policajac") {
+    if (info.team === "mafia" || player.role === "doktor" || player.role === "policajac" || player.role === "dama") {
         let selectable = state.players;
         if (info.team === "mafia") {
             titleEl.textContent = "Noć 1: Odaberi žrtvu";
@@ -291,6 +301,10 @@ function toggleRevealCard() {
         } else if (player.role === "doktor") {
             titleEl.textContent = "Noć 1: Koga spašavaš?";
             descEl.textContent = "Možeš zaštititi bilo koga, uključujući i sebe.";
+        } else if (player.role === "dama") {
+            titleEl.textContent = "Noć 1: Koga posjećuješ?";
+            descEl.textContent = "Odabrani igrač neće moći koristiti svoju noćnu moć.";
+            selectable = state.players.filter(p => p.id !== player.id);
         } else {
             titleEl.textContent = "Noć 1: Koga provjeravaš?";
             descEl.textContent = "Odmah saznaješ da li je osoba Mafija.";
@@ -343,9 +357,11 @@ function nextReveal() {
         const player = state.players[state.revealIndex];
         const info = ROLES[player.role];
         if (info.team === "mafia" && state.selectedTargetId !== null) {
-            state.nightMafiaVotes.push(state.selectedTargetId);
+            state.nightMafiaVotes.push({ voterId: player.id, targetId: state.selectedTargetId });
         } else if (player.role === "doktor") {
             state.nightDoctorSave = state.selectedTargetId;
+        } else if (player.role === "dama") {
+            state.nightDamaBlock = state.selectedTargetId;
         }
     }
 
@@ -418,6 +434,7 @@ function startPassNight() {
     state.nightIndex = 0;
     state.nightMafiaVotes = [];
     state.nightDoctorSave = null;
+    state.nightDamaBlock = null;
     state.selectedTargetId = null;
 
     document.getElementById("night-round-badge").textContent = `🌙 NOĆ ${state.round}`;
@@ -463,6 +480,10 @@ function openNightAction() {
     } else if (player.role === "policajac") {
         title.textContent = "Koga želiš provjeriti?";
         desc.textContent = "Odmah ćeš vidjeti da li je osoba član Mafije.";
+        selectable = alive.filter(p => p.id !== player.id);
+    } else if (player.role === "dama") {
+        title.textContent = "Koga posjećuješ večeras?";
+        desc.textContent = "Odabrani igrač neće moći koristiti svoju noćnu moć.";
         selectable = alive.filter(p => p.id !== player.id);
     } else {
         renderMathChallenge("night-targets", title, desc, () => {
@@ -512,9 +533,11 @@ function finishNightTurn() {
     const info = ROLES[player.role];
 
     if (info.team === "mafia" && state.selectedTargetId !== null) {
-        state.nightMafiaVotes.push(state.selectedTargetId);
+        state.nightMafiaVotes.push({ voterId: player.id, targetId: state.selectedTargetId });
     } else if (player.role === "doktor") {
         state.nightDoctorSave = state.selectedTargetId;
+    } else if (player.role === "dama") {
+        state.nightDamaBlock = state.selectedTargetId;
     }
 
     state.nightIndex++;
@@ -526,12 +549,19 @@ function finishNightTurn() {
 }
 
 function resolvePassNight() {
-    const victimId = pickTopVoted(state.nightMafiaVotes);
+    const doktor = state.players.find(p => p.role === "doktor" && p.alive);
+    const effectiveDoctorSave = (doktor && doktor.id === state.nightDamaBlock) ? null : state.nightDoctorSave;
+
+    const validMafiaTargets = state.nightMafiaVotes
+        .filter(v => v.voterId !== state.nightDamaBlock)
+        .map(v => v.targetId);
+
+    const victimId = pickTopVoted(validMafiaTargets);
     let killedPlayer = null;
     let saved = false;
 
     if (victimId !== null) {
-        if (victimId === state.nightDoctorSave) {
+        if (victimId === effectiveDoctorSave) {
             saved = true;
         } else {
             killedPlayer = state.players.find(p => p.id === victimId);
@@ -680,9 +710,11 @@ function refreshNarratorUI() {
     const alive = state.players.filter(p => p.alive);
     const hasDoktor = alive.some(p => p.role === "doktor");
     const hasPolicajac = alive.some(p => p.role === "policajac");
+    const hasDama = alive.some(p => p.role === "dama");
 
     document.getElementById("n-step-doktor").classList.toggle("hidden", !hasDoktor);
     document.getElementById("n-step-policajac").classList.toggle("hidden", !hasPolicajac);
+    document.getElementById("n-step-dama").classList.toggle("hidden", !hasDama);
 
     const optionsHtml = `<option value="">-- Odaberi igrača --</option>` +
         alive.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
@@ -690,6 +722,7 @@ function refreshNarratorUI() {
     document.getElementById("n-mafia-target").innerHTML = optionsHtml;
     document.getElementById("n-doktor-target").innerHTML = optionsHtml;
     document.getElementById("n-policajac-target").innerHTML = optionsHtml;
+    document.getElementById("n-dama-target").innerHTML = optionsHtml;
     document.getElementById("n-police-hint").classList.add("hidden");
 
     // Dan - dugmad za izbacivanje
@@ -735,9 +768,19 @@ function updateNarratorPoliceHint() {
 function resolveNarratorNight() {
     const mafiaId = document.getElementById("n-mafia-target").value;
     const doktorId = document.getElementById("n-doktor-target").value;
+    const damaId = document.getElementById("n-dama-target").value;
     const banner = document.getElementById("narrator-morning-banner");
 
-    if (mafiaId !== "" && mafiaId === doktorId) {
+    const blockedPlayer = damaId !== "" ? state.players.find(p => p.id === Number(damaId)) : null;
+    const aliveMafia = state.players.filter(p => p.alive && ROLES[p.role].team === "mafia");
+    const mafiaBlocked = blockedPlayer && ROLES[blockedPlayer.role].team === "mafia" && aliveMafia.length === 1;
+    const doktorBlocked = blockedPlayer && blockedPlayer.role === "doktor";
+    const effectiveDoktorId = doktorBlocked ? "" : doktorId;
+
+    if (mafiaBlocked) {
+        document.getElementById("n-morning-title").textContent = "💃 Dama je blokirala Mafiju!";
+        document.getElementById("n-morning-text").textContent = "Proglasi jutro: Niko nije stradao tokom noći.";
+    } else if (mafiaId !== "" && mafiaId === effectiveDoktorId) {
         document.getElementById("n-morning-title").textContent = "🩺 Doktor je spasio žrtvu!";
         document.getElementById("n-morning-text").textContent = "Proglasi jutro: Niko nije stradao tokom noći.";
     } else if (mafiaId !== "") {

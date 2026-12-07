@@ -82,6 +82,10 @@
                         <input type="checkbox" id="role-kum">
                     </label>
                     <label class="toggle-row">
+                        <span>💃 Dama <small>(blokira igrača noću)</small></span>
+                        <input type="checkbox" id="role-dama">
+                    </label>
+                    <label class="toggle-row">
                         <span>🃏 Luda <small>(pobjeđuje ako je izglasaju)</small></span>
                         <input type="checkbox" id="role-luda">
                     </label>
@@ -90,6 +94,40 @@
 
             <div id="home-error" class="error-banner hidden"></div>
             <button type="button" class="btn-primary" onclick="startGame()">ZAPOČNI IGRU</button>
+
+            <div class="card guide-card">
+                <label class="section-label">Vodič kroz uloge</label>
+                <div class="guide-list">
+                    <div class="guide-item">
+                        <strong>🕶️ Mafija</strong>
+                        <p>Noću bira žrtvu za eliminaciju. Danju se pretvara da je običan građanin.</p>
+                    </div>
+                    <div class="guide-item">
+                        <strong>👑 Kum (Don)</strong>
+                        <p>Vođa mafije. Učestvuje u noćnom napadu, a ako ga Policajac provjeri – izgleda nevino.</p>
+                    </div>
+                    <div class="guide-item">
+                        <strong>🩺 Doktor</strong>
+                        <p>Svake noći bira jednog igrača (može i sebe) kojeg spašava od napada Mafije.</p>
+                    </div>
+                    <div class="guide-item">
+                        <strong>🕵️ Policajac</strong>
+                        <p>Svake noći provjerava jednog igrača i saznaje da li pripada Mafiji.</p>
+                    </div>
+                    <div class="guide-item">
+                        <strong>💃 Dama</strong>
+                        <p>Tim građana. Svake noći posjeti jednog igrača i blokira njegovu noćnu moć (napad Mafije ili spašavanje Doktora).</p>
+                    </div>
+                    <div class="guide-item">
+                        <strong>🃏 Luda</strong>
+                        <p>Neutralna uloga. Pobjeđuje odmah ako je građani izglasaju tokom dana.</p>
+                    </div>
+                    <div class="guide-item">
+                        <strong>🏘️ Građanin</strong>
+                        <p>Nema noćnu moć. Kroz priču i glasanje pokušava otkriti i izbaciti Mafiju.</p>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <!-- 2. PODJELA ULOGA -->
@@ -273,6 +311,11 @@
                         <label>3. 🕵️ Policajac provjerava igrača:</label>
                         <select id="n-policajac-target" class="select-input" onchange="updateNarratorPoliceHint()"></select>
                         <div id="n-police-hint" class="police-hint hidden"></div>
+                    </div>
+
+                    <div class="narrator-step" id="n-step-dama">
+                        <label>4. 💃 Dama posjećuje i blokira:</label>
+                        <select id="n-dama-target" class="select-input"></select>
                     </div>
 
                     <button type="button" class="btn-primary" onclick="resolveNarratorNight()">OBJAVI JUTRO</button>

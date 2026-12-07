@@ -760,3 +760,35 @@ input[type="text"]:focus, .select-input:focus {
     font-size: 13px;
     font-weight: 700;
 }
+
+/* VODIČ KROZ ULOGE */
+.guide-card {
+    margin-top: 16px;
+}
+
+.guide-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.guide-item {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(217, 155, 38, 0.14);
+}
+
+.guide-item strong {
+    display: block;
+    font-size: 14px;
+    color: var(--ochre-light);
+    margin-bottom: 3px;
+}
+
+.guide-item p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--muted);
+}
