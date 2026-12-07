@@ -92,7 +92,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }, { passive: false });
     let lastTouchEnd = 0;
     document.addEventListener("touchend", (e) => {
-        const now = [invalid URL]();
+        const now = Date.now();
         if (now - lastTouchEnd <= 300) e.preventDefault();
         lastTouchEnd = now;
     }, { passive: false });
@@ -185,7 +185,7 @@ function clearPlayers() {
 function renderPlayerChips() {
     const list = document.getElementById("player-list");
     document.getElementById("player-count").textContent = state.playerNames.length;
-    list.innerHTML = [invalid URL]((name, i) => `
+    list.innerHTML = state.playerNames.map((name, i) => `
         <li class="player-chip">
             <span class="chip-avatar">${escapeHtml(name.charAt(0))}</span>
             <span>${escapeHtml(name)}</span>
@@ -257,7 +257,7 @@ function startGame() {
 
     shuffleArray(roleDeck);
 
-    state.players = [invalid URL]((name, idx) => ({
+    state.players = state.playerNames.map((name, idx) => ({
         id: idx,
         name,
         role: roleDeck[idx],
@@ -285,25 +285,25 @@ function loadRevealCard() {
     state.selectedTargetId = null;
 
     document.getElementById("reveal-progress").textContent = `Igrač ${state.revealIndex + 1} / ${state.players.length}`;
-    document.getElementById("reveal-player-name").textContent = [invalid URL];
+    document.getElementById("reveal-player-name").textContent = player.name;
     document.getElementById("role-card").classList.remove("flipped");
     document.getElementById("btn-next-reveal").classList.add("hidden");
     document.getElementById("reveal-action-box").classList.add("hidden");
     document.getElementById("reveal-police-result").classList.add("hidden");
 
     document.getElementById("role-icon").textContent = info.icon;
-    document.getElementById("role-title").textContent = [invalid URL];
+    document.getElementById("role-title").textContent = info.name;
     document.getElementById("role-desc").textContent = info.desc;
 
     const badge = document.getElementById("role-team-badge");
     badge.textContent = info.teamLabel;
-    badge.className = `team-badge team-${[invalid URL]}`;
+    badge.className = `team-badge team-${info.team}`;
 
     const matesBox = document.getElementById("role-teammates");
-    if ([invalid URL] === "mafia") {
-        const mates = state.players.filter(p => ROLES[p.role].team === "mafia" && [invalid URL] !== [invalid URL]);
+    if (info.team === "mafia") {
+        const mates = state.players.filter(p => ROLES[p.role].team === "mafia" && p.id !== player.id);
         matesBox.textContent = mates.length > 0
-            ? "Saučesnici: " + [invalid URL](m => [invalid URL]).join(", ")
+            ? "Saučesnici: " + mates.map(m => m.name).join(", ")
             : "Ti si jedini član Mafije u gradu.";
         matesBox.classList.remove("hidden");
     } else {
@@ -335,9 +335,9 @@ function toggleRevealCard() {
 
     document.getElementById("reveal-action-box").classList.remove("hidden");
 
-    if ([invalid URL] === "mafia" || player.role === "doktor" || player.role === "policajac" || player.role === "dama") {
+    if (info.team === "mafia" || player.role === "doktor" || player.role === "policajac" || player.role === "dama") {
         let selectable = state.players;
-        if ([invalid URL] === "mafia") {
+        if (info.team === "mafia") {
             titleEl.textContent = "Noć 1: Odaberi žrtvu";
             descEl.textContent = "Koga Mafija napada prve noći?";
             selectable = state.players.filter(p => ROLES[p.role].team !== "mafia");
@@ -347,16 +347,16 @@ function toggleRevealCard() {
         } else if (player.role === "dama") {
             titleEl.textContent = "Noć 1: Koga ušutkavaš?";
             descEl.textContent = "Odabrani igrač neće smjeti pričati tokom prvog dana.";
-            selectable = state.players.filter(p => [invalid URL] !== [invalid URL]);
+            selectable = state.players.filter(p => p.id !== player.id);
         } else {
             titleEl.textContent = "Noć 1: Koga provjeravaš?";
             descEl.textContent = "Odmah saznaješ da li je osoba Mafija.";
-            selectable = state.players.filter(p => [invalid URL] !== [invalid URL]);
+            selectable = state.players.filter(p => p.id !== player.id);
         }
 
-        targetsEl.innerHTML = [invalid URL](t => `
-            <button type="button" class="target-btn" data-id="${[invalid URL]}" onclick="selectRevealTarget(${[invalid URL]})">
-                ${escapeHtml([invalid URL])}
+        targetsEl.innerHTML = selectable.map(t => `
+            <button type="button" class="target-btn" data-id="${t.id}" onclick="selectRevealTarget(${t.id})">
+                ${escapeHtml(t.name)}
             </button>
         `).join("");
     } else {
@@ -375,23 +375,23 @@ function selectRevealTarget(targetId) {
         state.selectedTargetId = targetId;
         buttons.forEach(b => {
             b.disabled = true;
-            if (Number([invalid URL]) === targetId) b.classList.add("selected");
+            if (Number(b.dataset.id) === targetId) b.classList.add("selected");
         });
 
-        const target = state.players.find(p => [invalid URL] === targetId);
+        const target = state.players.find(p => p.id === targetId);
         const isDetectedMafia = target.role === "mafija";
         const resBox = document.getElementById("reveal-police-result");
         resBox.className = `result-box ${isDetectedMafia ? "result-mafia" : "result-safe"}`;
         resBox.textContent = isDetectedMafia
-            ? `🚨 ${[invalid URL]} JE MAFIJA!`
-            : `✅ ${[invalid URL]} NIJE MAFIJA.`;
+            ? `🚨 ${target.name} JE MAFIJA!`
+            : `✅ ${target.name} NIJE MAFIJA.`;
         resBox.classList.remove("hidden");
         document.getElementById("btn-next-reveal").classList.remove("hidden");
         return;
     }
 
     state.selectedTargetId = targetId;
-    buttons.forEach(b => b.classList.toggle("selected", Number([invalid URL]) === targetId));
+    buttons.forEach(b => b.classList.toggle("selected", Number(b.dataset.id) === targetId));
     document.getElementById("btn-next-reveal").classList.remove("hidden");
 }
 
@@ -399,8 +399,8 @@ function nextReveal() {
     if (state.mode === "pass") {
         const player = state.players[state.revealIndex];
         const info = ROLES[player.role];
-        if ([invalid URL] === "mafia" && state.selectedTargetId !== null) {
-            state.nightMafiaVotes.push({ voterId: [invalid URL], targetId: state.selectedTargetId });
+        if (info.team === "mafia" && state.selectedTargetId !== null) {
+            state.nightMafiaVotes.push({ voterId: player.id, targetId: state.selectedTargetId });
         } else if (player.role === "doktor") {
             state.nightDoctorSave = state.selectedTargetId;
         } else if (player.role === "dama") {
@@ -451,7 +451,7 @@ function renderMathChallenge(containerId, titleEl, descEl, onSolved) {
     descEl.textContent = "Riješi zadatak kako niko ne bi znao ko ima posebnu ulogu.";
 
     const container = document.getElementById(containerId);
-    container.innerHTML = [invalid URL](val => `
+    container.innerHTML = shuffled.map(val => `
         <button type="button" class="target-btn" data-val="${val}">${val}</button>
     `).join("");
 
@@ -487,7 +487,7 @@ function startPassNight() {
 
 function loadNightCover() {
     const player = state.nightQueue[state.nightIndex];
-    document.getElementById("night-player-name").textContent = [invalid URL];
+    document.getElementById("night-player-name").textContent = player.name;
     document.getElementById("night-cover").classList.remove("hidden");
     document.getElementById("night-action").classList.add("hidden");
 }
@@ -503,8 +503,8 @@ function openNightAction() {
     document.getElementById("btn-night-confirm").classList.add("hidden");
 
     const tag = document.getElementById("night-role-tag");
-    tag.textContent = `${info.icon} ${[invalid URL]}`;
-    tag.className = `team-badge team-${[invalid URL]}`;
+    tag.textContent = `${info.icon} ${info.name}`;
+    tag.className = `team-badge team-${info.team}`;
 
     const title = document.getElementById("night-action-title");
     const desc = document.getElementById("night-action-desc");
@@ -513,7 +513,7 @@ function openNightAction() {
     const alive = state.players.filter(p => p.alive);
     let selectable = alive;
 
-    if ([invalid URL] === "mafia") {
+    if (info.team === "mafia") {
         title.textContent = "Odaberi žrtvu za večeras";
         desc.textContent = player.justBecameMafia
             ? "⚡ Mafija je izglasana – sada si ti nova Mafija! Odaberi žrtvu."
@@ -526,11 +526,11 @@ function openNightAction() {
     } else if (player.role === "policajac") {
         title.textContent = "Koga želiš provjeriti?";
         desc.textContent = "Odmah ćeš vidjeti da li je osoba član Mafije.";
-        selectable = alive.filter(p => [invalid URL] !== [invalid URL]);
+        selectable = alive.filter(p => p.id !== player.id);
     } else if (player.role === "dama") {
         title.textContent = "Koga ušutkavaš večeras?";
         desc.textContent = "Odabrani igrač neće smjeti pričati tokom dana.";
-        selectable = alive.filter(p => [invalid URL] !== [invalid URL]);
+        selectable = alive.filter(p => p.id !== player.id);
     } else {
         renderMathChallenge("night-targets", title, desc, () => {
             document.getElementById("btn-night-confirm").classList.remove("hidden");
@@ -539,8 +539,8 @@ function openNightAction() {
     }
 
     targetsEl.innerHTML = selectable.map(t => `
-        <button type="button" class="target-btn" data-id="${[invalid URL]}" onclick="selectNightTarget(${[invalid URL]})">
-            ${escapeHtml([invalid URL])}
+        <button type="button" class="target-btn" data-id="${t.id}" onclick="selectNightTarget(${t.id})">
+            ${escapeHtml(t.name)}
         </button>
     `).join("");
 }
@@ -554,23 +554,23 @@ function selectNightTarget(targetId) {
         state.selectedTargetId = targetId;
         buttons.forEach(b => {
             b.disabled = true;
-            if (Number([invalid URL]) === targetId) b.classList.add("selected");
+            if (Number(b.dataset.id) === targetId) b.classList.add("selected");
         });
 
-        const target = state.players.find(p => [invalid URL] === targetId);
+        const target = state.players.find(p => p.id === targetId);
         const isDetectedMafia = target.role === "mafija";
         const resBox = document.getElementById("police-result");
         resBox.className = `result-box ${isDetectedMafia ? "result-mafia" : "result-safe"}`;
         resBox.textContent = isDetectedMafia
-            ? `🚨 ${[invalid URL]} JE MAFIJA!`
-            : `✅ ${[invalid URL]} NIJE MAFIJA.`;
+            ? `🚨 ${target.name} JE MAFIJA!`
+            : `✅ ${target.name} NIJE MAFIJA.`;
         resBox.classList.remove("hidden");
         document.getElementById("btn-night-confirm").classList.remove("hidden");
         return;
     }
 
     state.selectedTargetId = targetId;
-    buttons.forEach(b => b.classList.toggle("selected", Number([invalid URL]) === targetId));
+    buttons.forEach(b => b.classList.toggle("selected", Number(b.dataset.id) === targetId));
     document.getElementById("btn-night-confirm").classList.remove("hidden");
 }
 
@@ -578,8 +578,8 @@ function finishNightTurn() {
     const player = state.nightQueue[state.nightIndex];
     const info = ROLES[player.role];
 
-    if ([invalid URL] === "mafia" && state.selectedTargetId !== null) {
-        state.nightMafiaVotes.push({ voterId: [invalid URL], targetId: state.selectedTargetId });
+    if (info.team === "mafia" && state.selectedTargetId !== null) {
+        state.nightMafiaVotes.push({ voterId: player.id, targetId: state.selectedTargetId });
     } else if (player.role === "doktor") {
         state.nightDoctorSave = state.selectedTargetId;
     } else if (player.role === "dama") {
@@ -595,7 +595,7 @@ function finishNightTurn() {
 }
 
 function resolvePassNight() {
-    const mafiaTargets = [invalid URL](v => v.targetId);
+    const mafiaTargets = state.nightMafiaVotes.map(v => v.targetId);
     const victimId = pickTopVoted(mafiaTargets);
     let killedPlayer = null;
     let saved = false;
@@ -604,7 +604,7 @@ function resolvePassNight() {
         if (victimId === state.nightDoctorSave) {
             saved = true;
         } else {
-            killedPlayer = state.players.find(p => [invalid URL] === victimId);
+            killedPlayer = state.players.find(p => p.id === victimId);
             if (killedPlayer) killedPlayer.alive = false;
         }
     }
@@ -612,16 +612,16 @@ function resolvePassNight() {
     if (checkWinner()) return;
 
     const silenced = state.nightDamaBlock !== null
-        ? state.players.find(p => [invalid URL] === state.nightDamaBlock && p.alive)
+        ? state.players.find(p => p.id === state.nightDamaBlock && p.alive)
         : null;
-    const silenceMsg = silenced ? ` 🤫 ${[invalid URL]} je ušutkan i ne smije pričati ovog dana!` : "";
+    const silenceMsg = silenced ? ` 🤫 ${silenced.name} je ušutkan i ne smije pričati ovog dana!` : "";
 
     document.getElementById("morning-round-badge").textContent = `☀️ DAN ${state.round}`;
     if (killedPlayer) {
         document.getElementById("morning-icon").textContent = "💀";
-        document.getElementById("morning-title").textContent = `${[invalid URL]} je eliminisan!`;
+        document.getElementById("morning-title").textContent = `${killedPlayer.name} je eliminisan!`;
         document.getElementById("morning-text").textContent =
-            `Grad se probudio u šoku. ${[invalid URL]} nije preživio noć. Uloga ostaje tajna do kraja igre.${silenceMsg}`;
+            `Grad se probudio u šoku. ${killedPlayer.name} nije preživio noć. Uloga ostaje tajna do kraja igre.${silenceMsg}`;
     } else if (saved) {
         document.getElementById("morning-icon").textContent = "🩺";
         document.getElementById("morning-title").textContent = "Doktor je spasio grad!";
@@ -635,9 +635,9 @@ function resolvePassNight() {
 
     const alive = state.players.filter(p => p.alive);
     document.getElementById("alive-count").textContent = alive.length;
-    document.getElementById("morning-alive-list").innerHTML = [invalid URL](p => {
-        const isMuted = silenced && [invalid URL] === [invalid URL];
-        return `<span class="alive-pill ${isMuted ? "silenced" : ""}">${isMuted ? "🤫 " : ""}${escapeHtml([invalid URL])}</span>`;
+    document.getElementById("morning-alive-list").innerHTML = alive.map(p => {
+        const isMuted = silenced && p.id === silenced.id;
+        return `<span class="alive-pill ${isMuted ? "silenced" : ""}">${isMuted ? "🤫 " : ""}${escapeHtml(p.name)}</span>`;
     }).join("");
 
     resetTimer("day", 120);
@@ -656,7 +656,7 @@ function startVoting() {
 
 function loadVoteCover() {
     const voter = state.voteQueue[state.voteIndex];
-    document.getElementById("vote-player-name").textContent = [invalid URL];
+    document.getElementById("vote-player-name").textContent = voter.name;
     document.getElementById("vote-cover").classList.remove("hidden");
     document.getElementById("vote-action").classList.add("hidden");
 }
@@ -666,10 +666,10 @@ function openVoteChoices() {
     document.getElementById("vote-cover").classList.add("hidden");
     document.getElementById("vote-action").classList.remove("hidden");
 
-    const targets = state.players.filter(p => p.alive && [invalid URL] !== [invalid URL]);
-    document.getElementById("vote-targets").innerHTML = [invalid URL](t => `
-        <button type="button" class="target-btn" onclick="castVote(${[invalid URL]})">
-            ${escapeHtml([invalid URL])}
+    const targets = state.players.filter(p => p.alive && p.id !== voter.id);
+    document.getElementById("vote-targets").innerHTML = targets.map(t => `
+        <button type="button" class="target-btn" onclick="castVote(${t.id})">
+            ${escapeHtml(t.name)}
         </button>
     `).join("");
 }
@@ -694,13 +694,13 @@ function resolveVoting() {
         const topCount = entries[0][1];
         const tied = entries.filter(e => e[1] === topCount);
         if (tied.length === 1) {
-            eliminated = state.players.find(p => [invalid URL] === Number(entries[0][0]));
+            eliminated = state.players.find(p => p.id === Number(entries[0][0]));
             eliminated.alive = false;
         }
     }
 
     if (eliminated && eliminated.role === "luda") {
-        showGameOver("🃏", "LUDA JE POBIJEDILA!", `${[invalid URL]} (Luda) je uspio prevariti cijeli grad da ga izglasa!`);
+        showGameOver("🃏", "LUDA JE POBIJEDILA!", `${eliminated.name} (Luda) je uspio prevariti cijeli grad da ga izglasa!`);
         return;
     }
 
@@ -716,9 +716,9 @@ function resolveVoting() {
 
     if (eliminated) {
         document.getElementById("vote-res-icon").textContent = "⚖️";
-        document.getElementById("vote-res-title").textContent = `${[invalid URL]} je izbačen!`;
+        document.getElementById("vote-res-title").textContent = `${eliminated.name} je izbačen!`;
         document.getElementById("vote-res-text").textContent =
-            `Građani su donijeli presudu i izbacili igrača ${[invalid URL]}. Uloga ostaje tajna do kraja igre.`;
+            `Građani su donijeli presudu i izbacili igrača ${eliminated.name}. Uloga ostaje tajna do kraja igre.`;
     } else {
         document.getElementById("vote-res-icon").textContent = "🤝";
         document.getElementById("vote-res-title").textContent = "Neriješeno glasanje";
@@ -730,8 +730,8 @@ function resolveVoting() {
         tallyEl.innerHTML = `<div class="tally-row"><span>Svi su preskočili glasanje</span><strong>0</strong></div>`;
     } else {
         tallyEl.innerHTML = entries.map(([id, count]) => {
-            const p = state.players.find(x => [invalid URL] === Number(id));
-            return `<div class="tally-row"><span>${escapeHtml([invalid URL])}</span><strong>${count} glas(a)</strong></div>`;
+            const p = state.players.find(x => x.id === Number(id));
+            return `<div class="tally-row"><span>${escapeHtml(p.name)}</span><strong>${count} glas(a)</strong></div>`;
         }).join("");
     }
 
@@ -773,7 +773,7 @@ function refreshNarratorUI() {
     document.getElementById("n-step-dama").classList.toggle("hidden", !hasDama);
 
     const optionsHtml = `<option value="">-- Odaberi igrača --</option>` +
-        [invalid URL](p => `<option value="${[invalid URL]}">${escapeHtml([invalid URL])}</option>`).join("");
+        alive.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
 
     document.getElementById("n-mafia-target").innerHTML = optionsHtml;
     document.getElementById("n-doktor-target").innerHTML = optionsHtml;
@@ -781,24 +781,24 @@ function refreshNarratorUI() {
     document.getElementById("n-dama-target").innerHTML = optionsHtml;
     document.getElementById("n-police-hint").classList.add("hidden");
 
-    document.getElementById("n-day-vote-list").innerHTML = [invalid URL](p => `
-        <button type="button" class="target-btn" onclick="narratorEliminateDay(${[invalid URL]})">
-            ${escapeHtml([invalid URL])}
+    document.getElementById("n-day-vote-list").innerHTML = alive.map(p => `
+        <button type="button" class="target-btn" onclick="narratorEliminateDay(${p.id})">
+            ${escapeHtml(p.name)}
         </button>
     `).join("");
 
-    document.getElementById("narrator-players-list").innerHTML = [invalid URL](p => {
+    document.getElementById("narrator-players-list").innerHTML = state.players.map(p => {
         const r = ROLES[p.role];
         const label = p.originalRole === "dama" && p.role === "mafija"
             ? "💃→🕶️ Dama (Mafija)"
-            : `${r.icon} ${[invalid URL]}`;
+            : `${r.icon} ${r.name}`;
         return `
             <div class="narrator-row ${p.alive ? "" : "dead"}">
                 <div>
-                    <strong>${escapeHtml([invalid URL])}</strong><br>
+                    <strong>${escapeHtml(p.name)}</strong><br>
                     <small class="${state.narratorPrivacy ? "blur-role" : ""}">${label}</small>
                 </div>
-                <button type="button" class="btn-small" onclick="togglePlayerAlive(${[invalid URL]})">
+                <button type="button" class="btn-small" onclick="togglePlayerAlive(${p.id})">
                     ${p.alive ? "Živ ✅" : "Ispao 💀"}
                 </button>
             </div>
@@ -813,7 +813,7 @@ function updateNarratorPoliceHint() {
         hint.classList.add("hidden");
         return;
     }
-    const target = state.players.find(p => [invalid URL] === Number(val));
+    const target = state.players.find(p => p.id === Number(val));
     const isMafia = target.role === "mafija";
     hint.className = `police-hint ${isMafia ? "result-mafia" : "result-safe"}`;
     hint.textContent = isMafia
@@ -832,10 +832,10 @@ function resolveNarratorNight() {
         document.getElementById("n-morning-title").textContent = "🩺 Doktor je spasio žrtvu!";
         document.getElementById("n-morning-text").textContent = "Proglasi jutro: Niko nije stradao tokom noći.";
     } else if (mafiaId !== "") {
-        const victim = state.players.find(p => [invalid URL] === Number(mafiaId));
+        const victim = state.players.find(p => p.id === Number(mafiaId));
         victim.alive = false;
         if (checkWinner()) return;
-        document.getElementById("n-morning-title").textContent = `💀 ${[invalid URL]} je eliminisan`;
+        document.getElementById("n-morning-title").textContent = `💀 ${victim.name} je eliminisan`;
         document.getElementById("n-morning-text").textContent = "Proglasi jutro i pređi na tab Dan za raspravu.";
     } else {
         document.getElementById("n-morning-title").textContent = "🌅 Mirna noć";
@@ -843,9 +843,9 @@ function resolveNarratorNight() {
     }
 
     if (damaId !== "") {
-        const silenced = state.players.find(p => [invalid URL] === Number(damaId) && p.alive);
+        const silenced = state.players.find(p => p.id === Number(damaId) && p.alive);
         if (silenced) {
-            document.getElementById("n-morning-text").textContent += ` 🤫 ${[invalid URL]} je ušutkan i ne smije pričati ovog dana!`;
+            document.getElementById("n-morning-text").textContent += ` 🤫 ${silenced.name} je ušutkan i ne smije pričati ovog dana!`;
         }
     }
 
@@ -854,17 +854,17 @@ function resolveNarratorNight() {
 }
 
 function narratorEliminateDay(playerId) {
-    const p = state.players.find(x => [invalid URL] === playerId);
+    const p = state.players.find(x => x.id === playerId);
     openModal({
         title: "Potvrda izbacivanja",
-        message: `Izbaciti igrača ${[invalid URL]} dnevnim glasanjem?`,
+        message: `Izbaciti igrača ${p.name} dnevnim glasanjem?`,
         confirmText: "Izbaci",
         cancelText: "Otkaži",
         onConfirm: () => {
             p.alive = false;
 
             if (p.role === "luda") {
-                showGameOver("🃏", "LUDA JE POBIJEDILA!", `${[invalid URL]} (Luda) je izglasan tokom dana!`);
+                showGameOver("🃏", "LUDA JE POBIJEDILA!", `${p.name} (Luda) je izglasan tokom dana!`);
                 return;
             }
 
@@ -886,7 +886,7 @@ function narratorEliminateDay(playerId) {
             if (damaPromoted) {
                 openModal({
                     title: "Nova Mafija!",
-                    message: `Mafija je izglasana! ${[invalid URL]} (Dama) sada preuzima ulogu Mafije i više ne može ušutkivati.`
+                    message: `Mafija je izglasana! ${damaPromoted.name} (Dama) sada preuzima ulogu Mafije i više ne može ušutkivati.`
                 });
             }
         }
@@ -900,7 +900,7 @@ function narratorSkipDay() {
 }
 
 function togglePlayerAlive(playerId) {
-    const p = state.players.find(x => [invalid URL] === playerId);
+    const p = state.players.find(x => x.id === playerId);
     p.alive = !p.alive;
     if (!checkWinner()) refreshNarratorUI();
 }
@@ -928,14 +928,14 @@ function showGameOver(icon, title, desc) {
     document.getElementById("gameover-title").textContent = title;
     document.getElementById("gameover-desc").textContent = desc;
 
-    document.getElementById("gameover-roles").innerHTML = [invalid URL](p => {
+    document.getElementById("gameover-roles").innerHTML = state.players.map(p => {
         const r = ROLES[p.role];
         const roleLabel = p.originalRole === "dama" && p.role === "mafija"
             ? "💃→🕶️ Dama (postala Mafija)"
-            : `${r.icon} ${[invalid URL]}`;
+            : `${r.icon} ${r.name}`;
         return `
             <div class="narrator-row ${p.alive ? "" : "dead"}">
-                <strong>${escapeHtml([invalid URL])}</strong>
+                <strong>${escapeHtml(p.name)}</strong>
                 <span>${roleLabel}</span>
             </div>
         `;
@@ -972,7 +972,7 @@ function renderTimer(key) {
 
     const ring = document.getElementById(`${key}-timer-ring`);
     if (ring) {
-        const ratio = [invalid URL] > 0 ? Math.max(0, t.seconds / [invalid URL]) : 0;
+        const ratio = t.total > 0 ? Math.max(0, t.seconds / t.total) : 0;
         ring.style.strokeDashoffset = RING_CIRCUMFERENCE * (1 - ratio);
         ring.classList.toggle("urgent", t.seconds <= 15 && t.seconds > 0);
     }
