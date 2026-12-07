@@ -15,8 +15,8 @@ def manifest():
         "short_name": "Mafija",
         "start_url": "/",
         "display": "standalone",
-        "background_color": "#0b0c10",
-        "theme_color": "#0b0c10",
+        "background_color": "#070709",
+        "theme_color": "#070709",
         "orientation": "portrait",
         "icons": [
             {"src": "/static/icon.png", "sizes": "1024x1024", "type": "image/png"}
@@ -25,4 +25,4 @@ def manifest():
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    [invalid URL](debug=True, host="0.0.0.0", port=5000)
