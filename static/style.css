@@ -1104,3 +1104,90 @@ input[type="text"]:focus, .select-input:focus {
     flex: 1;
     margin: 0;
 }
+
+/* IMPOSTOR / VARALICA */
+.impostor-banner {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    border-radius: 18px;
+    border: 1.5px solid rgba(246, 200, 95, 0.42);
+    background: linear-gradient(135deg, rgba(224, 159, 36, 0.2), rgba(20, 17, 13, 0.92));
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(224, 159, 36, 0.16);
+    transition: transform 0.14s ease;
+}
+
+.impostor-banner:active {
+    transform: scale(0.98);
+}
+
+.impostor-banner-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.impostor-banner-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: rgba(246, 200, 95, 0.16);
+    border: 1px solid rgba(246, 200, 95, 0.35);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+}
+
+.impostor-banner strong {
+    display: block;
+    font-size: 15.5px;
+    color: var(--ochre-light);
+    margin-bottom: 2px;
+}
+
+.impostor-banner small {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.impostor-arrow {
+    font-size: 26px;
+    font-weight: 300;
+    color: var(--ochre-light);
+    line-height: 1;
+}
+
+.imp-word-display {
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: 0.6px;
+    color: var(--ochre-light);
+    margin: 6px 0 8px;
+    text-transform: uppercase;
+    word-break: break-word;
+}
+
+.imp-word-display.is-impostor {
+    color: #fca5a5;
+    font-size: 22px;
+}
+
+.imp-hint-box {
+    margin: 4px 0 8px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    background: rgba(245, 196, 81, 0.14);
+    border: 1px solid rgba(245, 196, 81, 0.32);
+    color: #fde68a;
+    font-size: 13px;
+    font-weight: 600;
+}

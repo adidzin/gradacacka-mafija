@@ -74,7 +74,8 @@ let state = {
 
 const timers = {
     day: { seconds: 120, total: 120, interval: null },
-    narrator: { seconds: 120, total: 120, interval: null }
+    narrator: { seconds: 120, total: 120, interval: null },
+    imp: { seconds: 120, total: 120, interval: null }
 };
 
 // --- INICIJALIZACIJA ---
@@ -1047,4 +1048,402 @@ function escapeHtml(str) {
     return str.replace(/[&<>"']/g, m => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     }[m]));
+}   
+
+// ==========================================
+// IMPOSTOR / VARALICA (ODVOJENI MOD)
+// ==========================================
+const IMPOSTOR_WORDS = [
+    // Hrana i piće
+    { w: "Burek", h: "Pekara / Jelo" },
+    { w: "Ćevapi", h: "Roštilj / Tradicija" },
+    { w: "Baklava", h: "Slatkiš / Praznik" },
+    { w: "Bosanska kafa", h: "Topli napitak" },
+    { w: "Pizza", h: "Italijansko jelo" },
+    { w: "Sarma", h: "Zimsko jelo" },
+    { w: "Lubenica", h: "Ljetno voće" },
+    { w: "Čokolada", h: "Slatkiš" },
+    { w: "Sladoled", h: "Hladna poslastica" },
+    { w: "Limunada", h: "Osvježavajuće piće" },
+    { w: "Palačinke", h: "Tijesto i namaz" },
+    { w: "Pomfrit", h: "Brza hrana" },
+    { w: "Kokice", h: "Kino grickalica" },
+    { w: "Med", h: "Prirodni proizvod" },
+    { w: "Jogurt", h: "Mliječni proizvod" },
+    // Mjesta i gradovi
+    { w: "Kula u Gradačcu", h: "Znamenitost" },
+    { w: "Plaža", h: "Ljeto i odmor" },
+    { w: "Aerodrom", h: "Putovanje" },
+    { w: "Kino", h: "Zabava" },
+    { w: "Bolnica", h: "Zdravlje" },
+    { w: "Teretana", h: "Trening" },
+    { w: "Biblioteka", h: "Knjige i tišina" },
+    { w: "Stadion", h: "Sportski objekat" },
+    { w: "Benzinska pumpa", h: "Saobraćaj" },
+    { w: "Supermarket", h: "Kupovina" },
+    { w: "Planina", h: "Priroda" },
+    { w: "Most", h: "Građevina" },
+    { w: "Restoran", h: "Ugostiteljstvo" },
+    { w: "Frizerski salon", h: "Uređivanje" },
+    { w: "Apoteka", h: "Lijekovi" },
+    { w: "Kafić", h: "Druženje" },
+    { w: "Pijaca", h: "Trgovina na otvorenom" },
+    // Zanimanja
+    { w: "Stomatolog", h: "Zanimanje / Zdravlje" },
+    { w: "Vatrogasac", h: "Hitna služba" },
+    { w: "Pilot", h: "Avijacija" },
+    { w: "Kuhar", h: "Kuhinja" },
+    { w: "Policajac", h: "Zakon i red" },
+    { w: "Fudbaler", h: "Sportista" },
+    { w: "Fotograf", h: "Kamera i slike" },
+    { w: "Advokat", h: "Sud i pravo" },
+    { w: "Mehaničar", h: "Automobili" },
+    { w: "Konobar", h: "Uslužna djelatnost" },
+    { w: "Glumac", h: "Film i pozorište" },
+    { w: "Pjevač", h: "Muzika" },
+    // Predmeti iz svakodnevice
+    { w: "Pametni telefon", h: "Tehnologija" },
+    { w: "Kišobran", h: "Vrijeme / Kiša" },
+    { w: "Ključ", h: "Otključavanje" },
+    { w: "Pasoš", h: "Dokument" },
+    { w: "Naočale", h: "Vid ili sunce" },
+    { w: "Ručni sat", h: "Vrijeme" },
+    { w: "Slušalice", h: "Zvuk i muzika" },
+    { w: "Punjač", h: "Baterija i struja" },
+    { w: "Jastuk", h: "Spavanje" },
+    { w: "Ogledalo", h: "Odraz" },
+    { w: "Novčanik", h: "Novac i kartice" },
+    { w: "Bicikl", h: "Prevoz na dva točka" },
+    { w: "Gitara", h: "Muzički instrument" },
+    { w: "Klima uređaj", h: "Hlađenje i grijanje" },
+    { w: "Aparat za kafu", h: "Kuhinjski aparat" },
+    { w: "Kofer", h: "Pakovanje" },
+    // Životinje
+    { w: "Lav", h: "Divlja životinja" },
+    { w: "Delfin", h: "Morska životinja" },
+    { w: "Orao", h: "Ptica" },
+    { w: "Pas", h: "Kućni ljubimac" },
+    { w: "Mačka", h: "Kućni ljubimac" },
+    { w: "Pingvin", h: "Hladni krajevi" },
+    { w: "Slon", h: "Velika životinja" },
+    { w: "Pčela", h: "Insekt" },
+    { w: "Konj", h: "Domaća životinja" },
+    { w: "Vuk", h: "Šumska životinja" },
+    // Sport i aktivnosti
+    { w: "Fudbal", h: "Timski sport" },
+    { w: "Košarka", h: "Sport s loptom" },
+    { w: "Plivanje", h: "Vodeni sport" },
+    { w: "Skijanje", h: "Zimski sport" },
+    { w: "Šah", h: "Misaona igra" },
+    { w: "Kampovanje", h: "Boravak u prirodi" },
+    { w: "Ribolov", h: "Hobi uz vodu" },
+    { w: "Trčanje", h: "Rekreacija" },
+    // Pojmovi, događaji i priroda
+    { w: "Svadba", h: "Svečanost" },
+    { w: "Rođendan", h: "Slavlje" },
+    { w: "Godišnji odmor", h: "Putovanje i opuštanje" },
+    { w: "Saobraćajna gužva", h: "Vožnja" },
+    { w: "Vatromet", h: "Noćni spektakl" },
+    { w: "Snijeg", h: "Godišnje doba / Zima" },
+    { w: "Munja", h: "Nevrijeme" },
+    { w: "Duga", h: "Pojava na nebu" },
+    { w: "Zemljotres", h: "Prirodna pojava" },
+    { w: "Ponedjeljak", h: "Dan u sedmici" },
+    { w: "Vikend", h: "Slobodni dani" },
+    { w: "Matura", h: "Školski događaj" },
+    { w: "Koncert", h: "Muzički događaj" },
+    { w: "Kredit", h: "Banka i finansije" },
+    { w: "San", h: "Noć i spavanje" },
+    { w: "Tajna", h: "Nešto skriveno" },
+    { w: "Ljubav", h: "Osjećanje" },
+    { w: "Sreća", h: "Emocija" },
+    { w: "Putovnica", h: "Granica" },
+    { w: "Taxi", h: "Gradski prevoz" },
+    { w: "Lift", h: "Zgrada" },
+    { w: "Balkon", h: "Dio stana" }
+];
+
+let impState = {
+    playerNames: JSON.parse(localStorage.getItem("gm_imp_players") || '["Adnan", "Emina", "Tarik", "Lejla"]'),
+    impostorCount: 1,
+    useHint: true,
+    usedWords: [],
+    currentWord: null,
+    players: [],
+    revealIndex: 0,
+    flipped: false,
+    voteIndex: 0,
+    votes: {}
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+    const impInput = document.getElementById("imp-player-input");
+    if (impInput) {
+        impInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") impAddPlayer();
+        });
+    }
+});
+
+function openImpostorSetup() {
+    stopAllTimers();
+    impRenderPlayers();
+    impClampCount();
+    document.getElementById("imp-error").classList.add("hidden");
+    showScreen("screen-impostor-setup");
+}
+
+function impSavePlayers() {
+    localStorage.setItem("gm_imp_players", JSON.stringify(impState.playerNames));
+}
+
+function impAddPlayer() {
+    const input = document.getElementById("imp-player-input");
+    const name = input.value.trim();
+    if (!name) return;
+    if (impState.playerNames.some(p => p.toLowerCase() === name.toLowerCase())) {
+        impShowError("Igrač s tim imenom već postoji.");
+        return;
+    }
+    impState.playerNames.push(name);
+    input.value = "";
+    document.getElementById("imp-error").classList.add("hidden");
+    impSavePlayers();
+    impRenderPlayers();
+    impClampCount();
+}
+
+function impRemovePlayer(idx) {
+    impState.playerNames.splice(idx, 1);
+    impSavePlayers();
+    impRenderPlayers();
+    impClampCount();
+}
+
+function impClearPlayers() {
+    impState.playerNames = [];
+    impSavePlayers();
+    impRenderPlayers();
+    impClampCount();
+}
+
+function impRenderPlayers() {
+    document.getElementById("imp-player-count").textContent = impState.playerNames.length;
+    document.getElementById("imp-player-list").innerHTML = impState.playerNames.map((name, i) => `
+        <li class="player-chip">
+            <span class="chip-avatar">${escapeHtml(name.charAt(0))}</span>
+            <span>${escapeHtml(name)}</span>
+            <button type="button" onclick="impRemovePlayer(${i})" aria-label="Ukloni">×</button>
+        </li>
+    `).join("");
+}
+
+function impClampCount() {
+    const maxImp = Math.max(1, Math.floor((impState.playerNames.length - 1) / 2));
+    impState.impostorCount = Math.min(Math.max(1, impState.impostorCount), maxImp);
+    document.getElementById("imp-count-val").textContent = impState.impostorCount;
+}
+
+function impChangeCount(delta) {
+    const maxImp = Math.max(1, Math.floor((impState.playerNames.length - 1) / 2));
+    impState.impostorCount = Math.min(Math.max(1, impState.impostorCount + delta), maxImp);
+    document.getElementById("imp-count-val").textContent = impState.impostorCount;
+}
+
+function impShowError(msg) {
+    const el = document.getElementById("imp-error");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+}
+
+function pickUnusedWord() {
+    let available = IMPOSTOR_WORDS.filter(item => !impState.usedWords.includes(item.w));
+    if (available.length === 0) {
+        impState.usedWords = [];
+        available = [...IMPOSTOR_WORDS];
+    }
+    const chosen = available[Math.floor(Math.random() * available.length)];
+    impState.usedWords.push(chosen.w);
+    return chosen;
+}
+
+function startImpostorGame() {
+    const n = impState.playerNames.length;
+    if (n < 3) {
+        impShowError("Potrebna su najmanje 3 igrača za Impostora.");
+        return;
+    }
+
+    impState.useHint = document.getElementById("imp-use-hint").checked;
+    impState.currentWord = pickUnusedWord();
+
+    const impCount = Math.min(impState.impostorCount, Math.floor((n - 1) / 2));
+    const indices = Array.from({ length: n }, (_, i) => i);
+    shuffleArray(indices);
+    const impostorIndices = new Set(indices.slice(0, impCount));
+
+    impState.players = impState.playerNames.map((name, idx) => ({
+        id: idx,
+        name,
+        isImpostor: impostorIndices.has(idx)
+    }));
+
+    impState.revealIndex = 0;
+    stopAllTimers();
+    impLoadRevealCard();
+    showScreen("screen-impostor-reveal");
+}
+
+function impLoadRevealCard() {
+    const p = impState.players[impState.revealIndex];
+    impState.flipped = false;
+
+    document.getElementById("imp-reveal-progress").textContent = `Igrač ${impState.revealIndex + 1} / ${impState.players.length}`;
+    document.getElementById("imp-reveal-name").textContent = p.name;
+    document.getElementById("imp-card").classList.remove("flipped");
+    document.getElementById("imp-btn-next").classList.add("hidden");
+
+    const badge = document.getElementById("imp-card-badge");
+    const wordEl = document.getElementById("imp-card-word");
+    const hintEl = document.getElementById("imp-card-hint");
+    const descEl = document.getElementById("imp-card-desc");
+
+    if (p.isImpostor) {
+        badge.textContent = "IMPOSTOR / VARALICA";
+        badge.className = "team-badge team-mafia";
+        wordEl.textContent = "🎭 TI SI VARALICA!";
+        wordEl.className = "imp-word-display is-impostor";
+        if (impState.useHint) {
+            hintEl.textContent = `💡 Hint: ${impState.currentWord.h}`;
+            hintEl.classList.remove("hidden");
+            descEl.textContent = "Ne znaš tačnu riječ. Iskoristi hint i slušaj asocijacije drugih da te ne otkriju!";
+        } else {
+            hintEl.classList.add("hidden");
+            descEl.textContent = "Nemaš ni riječ ni hint! Pažljivo slušaj asocijacije ostalih i uklopi se.";
+        }
+    } else {
+        badge.textContent = "TAJNA RIJEČ";
+        badge.className = "team-badge team-gradjani";
+        wordEl.textContent = impState.currentWord.w;
+        wordEl.className = "imp-word-display";
+        hintEl.classList.add("hidden");
+        descEl.textContent = "Zapamti riječ. Reci asocijaciju dovoljno jasnu drugima, ali ne previše očitu za Varalicu.";
+    }
+}
+
+function impFlipCard() {
+    if (impState.flipped) return;
+    impState.flipped = true;
+    document.getElementById("imp-card").classList.add("flipped");
+    const btn = document.getElementById("imp-btn-next");
+    btn.textContent = impState.revealIndex === impState.players.length - 1
+        ? "ZAPOČNI RASPRAVU"
+        : "SAKRIJ I PREDAJ DALJE";
+    btn.classList.remove("hidden");
+}
+
+function impNextReveal() {
+    impState.revealIndex++;
+    if (impState.revealIndex < impState.players.length) {
+        impLoadRevealCard();
+    } else {
+        const starter = impState.players[Math.floor(Math.random() * impState.players.length)];
+        document.getElementById("imp-first-speaker").textContent = starter.name;
+        resetTimer("imp", 120);
+        showScreen("screen-impostor-play");
+    }
+}
+
+function impStartVoting() {
+    stopAllTimers();
+    impState.voteIndex = 0;
+    impState.votes = {};
+    showScreen("screen-impostor-vote");
+    impLoadVoteCover();
+}
+
+function impLoadVoteCover() {
+    const voter = impState.players[impState.voteIndex];
+    document.getElementById("imp-vote-name").textContent = voter.name;
+    document.getElementById("imp-vote-cover").classList.remove("hidden");
+    document.getElementById("imp-vote-action").classList.add("hidden");
+}
+
+function impOpenVoteChoices() {
+    const voter = impState.players[impState.voteIndex];
+    document.getElementById("imp-vote-cover").classList.add("hidden");
+    document.getElementById("imp-vote-action").classList.remove("hidden");
+
+    const targets = impState.players.filter(p => p.id !== voter.id);
+    document.getElementById("imp-vote-targets").innerHTML = targets.map(t => `
+        <button type="button" class="target-btn" onclick="impCastVote(${t.id})">
+            ${escapeHtml(t.name)}
+        </button>
+    `).join("");
+}
+
+function impCastVote(targetId) {
+    impState.votes[targetId] = (impState.votes[targetId] || 0) + 1;
+    impState.voteIndex++;
+    if (impState.voteIndex < impState.players.length) {
+        impLoadVoteCover();
+    } else {
+        const entries = Object.entries(impState.votes).sort((a, b) => b[1] - a[1]);
+        let accused = null;
+        if (entries.length > 0) {
+            const topCount = entries[0][1];
+            const tied = entries.filter(e => e[1] === topCount);
+            if (tied.length === 1) {
+                accused = impState.players.find(p => p.id === Number(entries[0][0]));
+            }
+        }
+        impRevealEnd({ accused, entries });
+    }
+}
+
+function impRevealEnd(voteResult) {
+    stopAllTimers();
+    const impostors = impState.players.filter(p => p.isImpostor);
+
+    document.getElementById("imp-res-word").textContent = impState.currentWord.w;
+    document.getElementById("imp-res-hint").textContent = `Hint: ${impState.currentWord.h}`;
+
+    document.getElementById("imp-res-impostors").innerHTML = impostors.map(p => `
+        <div class="narrator-row">
+            <strong>${escapeHtml(p.name)}</strong>
+            <span>🎭 Impostor / Varalica</span>
+        </div>
+    `).join("");
+
+    const tallyCard = document.getElementById("imp-res-tally-card");
+
+    if (!voteResult) {
+        document.getElementById("imp-res-icon").textContent = "🎭";
+        document.getElementById("imp-res-title").textContent = "Otkrivanje Varalice";
+        document.getElementById("imp-res-desc").textContent = "Evo ko je bio Impostor i koja je bila tajna riječ!";
+        tallyCard.classList.add("hidden");
+    } else {
+        const { accused, entries } = voteResult;
+        if (accused && accused.isImpostor) {
+            document.getElementById("imp-res-icon").textContent = "🏆";
+            document.getElementById("imp-res-title").textContent = "VARALICA OTKRIVENA!";
+            document.getElementById("imp-res-desc").textContent = `Građani su pogodili i izglasali ${accused.name}!`;
+        } else if (accused) {
+            document.getElementById("imp-res-icon").textContent = "😈";
+            document.getElementById("imp-res-title").textContent = "VARALICA POBJEĐUJE!";
+            document.getElementById("imp-res-desc").textContent = `Izglasali ste ${accused.name}, a taj igrač nije bio Impostor!`;
+        } else {
+            document.getElementById("imp-res-icon").textContent = "🤝";
+            document.getElementById("imp-res-title").textContent = "NERIJEŠENO!";
+            document.getElementById("imp-res-desc").textContent = "Glasovi su bili izjednačeni — Impostor se izvukao!";
+        }
+
+        tallyCard.classList.remove("hidden");
+        document.getElementById("imp-res-tally").innerHTML = entries.map(([id, count]) => {
+            const p = impState.players.find(x => x.id === Number(id));
+            return `<div class="tally-row"><span>${escapeHtml(p.name)}</span><strong>${count} glas(a)</strong></div>`;
+        }).join("");
+    }
+
+    showScreen("screen-impostor-result");
 }

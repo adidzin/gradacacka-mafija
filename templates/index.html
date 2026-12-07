@@ -28,6 +28,17 @@
                 </div>
             </header>
 
+            <button type="button" class="impostor-banner" onclick="openImpostorSetup()">
+                <div class="impostor-banner-left">
+                    <span class="impostor-banner-icon">🎭</span>
+                    <div>
+                        <strong>Impostor / Varalica</strong>
+                        <small>Pogodi tajnu riječ kroz asocijacije</small>
+                    </div>
+                </div>
+                <span class="impostor-arrow">›</span>
+            </button>
+
             <div class="card">
                 <label class="section-label">Način igranja</label>
                 <div class="mode-grid">
@@ -440,6 +451,184 @@
             </div>
         </section>
     </div>
+
+    <!-- IMPOSTOR: 1. POSTAVKE -->
+        <section id="screen-impostor-setup" class="screen">
+            <div class="top-bar">
+                <span class="pill">🎭 IMPOSTOR / VARALICA</span>
+                <button type="button" class="btn-ghost" onclick="goHome()">← Mafija</button>
+            </div>
+
+            <div class="card">
+                <div class="row-between">
+                    <label class="section-label" style="margin-bottom:4px;">Igrači <span class="count-badge" id="imp-player-count">0</span></label>
+                    <button type="button" class="text-btn" onclick="impClearPlayers()">Očisti sve</button>
+                </div>
+                <p class="hint">Dodaj koliko god igrača želiš (najmanje 3).</p>
+                <div class="input-row">
+                    <input type="text" id="imp-player-input" placeholder="Unesi ime igrača..." maxlength="20" autocomplete="off">
+                    <button type="button" class="btn-add" onclick="impAddPlayer()">+</button>
+                </div>
+                <ul id="imp-player-list" class="player-chips"></ul>
+            </div>
+
+            <div class="card">
+                <label class="section-label">Postavke partije</label>
+
+                <div class="setting-row">
+                    <div>
+                        <strong>Broj Impostora (Varalica)</strong>
+                        <small>Koliko igrača ne zna tajnu riječ</small>
+                    </div>
+                    <div class="stepper">
+                        <button type="button" onclick="impChangeCount(-1)">−</button>
+                        <span id="imp-count-val">1</span>
+                        <button type="button" onclick="impChangeCount(1)">+</button>
+                    </div>
+                </div>
+
+                <div class="toggle-list">
+                    <label class="toggle-row">
+                        <div class="toggle-info">
+                            <span class="role-dot">💡</span>
+                            <div>
+                                <strong>Hint za Impostora</strong>
+                                <small>Impostor dobija temu/trag riječi</small>
+                            </div>
+                        </div>
+                        <span class="switch">
+                            <input type="checkbox" id="imp-use-hint" checked>
+                            <span class="slider"></span>
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            <div id="imp-error" class="error-banner hidden"></div>
+            <button type="button" class="btn-primary" onclick="startImpostorGame()">ZAPOČNI IMPOSTORA</button>
+        </section>
+
+        <!-- IMPOSTOR: 2. PODJELA RIJEČI -->
+        <section id="screen-impostor-reveal" class="screen">
+            <div class="top-bar">
+                <span class="pill" id="imp-reveal-progress">Igrač 1 / 5</span>
+                <button type="button" class="btn-ghost" onclick="openImpostorSetup()">Prekini</button>
+            </div>
+
+            <div class="center-stage">
+                <p class="eyebrow">PREDAJ TELEFON IGRAČU</p>
+                <h2 id="imp-reveal-name" class="big-name">Ime</h2>
+
+                <div class="role-card-wrap" onclick="impFlipCard()">
+                    <div id="imp-card" class="role-card">
+                        <div class="role-face role-front">
+                            <div class="tap-ring">🎭</div>
+                            <h3>Dodirni za riječ</h3>
+                            <p>Pazi da niko ne gleda u ekran</p>
+                        </div>
+                        <div class="role-face role-back">
+                            <span id="imp-card-badge" class="team-badge team-gradjani">TAJNA RIJEČ</span>
+                            <div id="imp-card-word" class="imp-word-display">BUREK</div>
+                            <p id="imp-card-hint" class="imp-hint-box hidden"></p>
+                            <p id="imp-card-desc" class="role-desc"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" id="imp-btn-next" class="btn-primary hidden" onclick="impNextReveal()">SAKRIJ I PREDAJ DALJE</button>
+        </section>
+
+        <!-- IMPOSTOR: 3. RASPRAVA -->
+        <section id="screen-impostor-play" class="screen">
+            <div class="top-bar">
+                <span class="pill pill-day">🗣️ RASPRAVA</span>
+                <button type="button" class="btn-ghost" onclick="openImpostorSetup()">Prekini</button>
+            </div>
+
+            <div class="card morning-card">
+                <div class="big-emoji">🎙️</div>
+                <p class="eyebrow">PRVI ASOCIJACIJU GOVORI</p>
+                <h2 id="imp-first-speaker" class="big-name" style="margin-bottom:6px;">Ime</h2>
+                <p class="hint" style="margin-bottom:0;">Idite ukrug — svako kaže po jednu asocijaciju na riječ.</p>
+            </div>
+
+            <div class="card timer-card">
+                <label class="section-label">Tajmer za raspravu</label>
+                <div class="timer-ring-wrap">
+                    <svg class="timer-svg" viewBox="0 0 120 120">
+                        <circle class="timer-bg-ring" cx="60" cy="60" r="52"></circle>
+                        <circle id="imp-timer-ring" class="timer-prog-ring" cx="60" cy="60" r="52"></circle>
+                    </svg>
+                    <div id="imp-timer" class="timer-display">02:00</div>
+                </div>
+                <div class="timer-controls">
+                    <button type="button" class="btn-secondary" onclick="toggleTimer('imp')" id="imp-timer-btn">Pokreni</button>
+                    <button type="button" class="btn-secondary" onclick="addTimerSeconds('imp', 30)">+30s</button>
+                    <button type="button" class="btn-secondary" onclick="resetTimer('imp', 120)">Reset</button>
+                </div>
+            </div>
+
+            <div class="btn-stack">
+                <button type="button" class="btn-primary" onclick="impStartVoting()">🗳️ GLASAJ NA MOBITELU</button>
+                <button type="button" class="btn-secondary full-w" onclick="impRevealEnd(null)">👁️ Glasali smo usmeno → Otkrij Impostora</button>
+            </div>
+        </section>
+
+        <!-- IMPOSTOR: 4. GLASANJE NA MOBITELU -->
+        <section id="screen-impostor-vote" class="screen">
+            <div class="top-bar">
+                <span class="pill pill-day">🗳️ GLASANJE</span>
+                <button type="button" class="btn-ghost" onclick="openImpostorSetup()">Prekini</button>
+            </div>
+
+            <div id="imp-vote-cover" class="center-stage cover-stage">
+                <div class="moon-glow">🗳️</div>
+                <p class="eyebrow">TAJNO GLASANJE • PREDAJ TELEFON</p>
+                <h2 id="imp-vote-name" class="big-name">Ime</h2>
+                <button type="button" class="btn-primary" onclick="impOpenVoteChoices()">GLASAJ</button>
+            </div>
+
+            <div id="imp-vote-action" class="hidden">
+                <div class="card action-header">
+                    <h3 class="action-title">Ko je Impostor / Varalica?</h3>
+                    <p class="hint" style="margin-bottom:0;">Odaberi osobu za koju misliš da ne zna riječ.</p>
+                </div>
+                <div id="imp-vote-targets" class="target-grid"></div>
+            </div>
+        </section>
+
+        <!-- IMPOSTOR: 5. REZULTAT -->
+        <section id="screen-impostor-result" class="screen">
+            <div class="center-stage">
+                <div id="imp-res-icon" class="big-emoji">🎭</div>
+                <p class="eyebrow">REZULTAT RUNDE</p>
+                <h2 id="imp-res-title" class="big-name">Kraj!</h2>
+                <p id="imp-res-desc" class="subtitle"></p>
+            </div>
+
+            <div class="card morning-card">
+                <label class="section-label" style="justify-content:center;">Tajna riječ je bila</label>
+                <div id="imp-res-word" class="imp-word-display">BUREK</div>
+                <p id="imp-res-hint" class="hint" style="margin-bottom:0;"></p>
+            </div>
+
+            <div class="card">
+                <label class="section-label">Impostor(i) u ovoj rundi</label>
+                <div id="imp-res-impostors" class="narrator-list"></div>
+            </div>
+
+            <div id="imp-res-tally-card" class="card hidden">
+                <label class="section-label">Glasovi</label>
+                <div id="imp-res-tally" class="tally-list"></div>
+            </div>
+
+            <div class="btn-stack">
+                <button type="button" class="btn-primary" onclick="startImpostorGame()">NOVA RUNDA (NOVA RIJEČ)</button>
+                <button type="button" class="btn-secondary full-w" onclick="openImpostorSetup()">POSTAVKE IMPOSTORA</button>
+                <button type="button" class="btn-ghost full-w" onclick="goHome()">← Nazad na Mafiju</button>
+            </div>
+        </section>
 
     <!-- MODERNI IN-APP MODAL -->
     <div id="app-modal" class="modal-backdrop hidden">
