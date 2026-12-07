@@ -16,10 +16,12 @@
     <div class="app-shell">
         <!-- 1. POČETNI EKRAN -->
         <section id="screen-home" class="screen active">
-            <header class="hero">
-                <div class="badge-kula">🏰 NOIR EDITION</div>
-                <h1>GRADAČAČKA<br><span>MAFIJA</span></h1>
-                <p class="subtitle">Noć pada na grad. Nikome ne vjeruj.</p>
+            <header class="hero hero-row">
+                <img src="{{ url_for('static', filename='icon.png') }}" alt="Gradačačka Mafija" class="hero-icon">
+                <div class="hero-text">
+                    <h1>GRADAČAČKA<br><span>MAFIJA</span></h1>
+                    <p class="subtitle">Noć pada na grad. Nikome ne vjeruj.</p>
+                </div>
             </header>
 
             <div class="card">

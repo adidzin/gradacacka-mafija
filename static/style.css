@@ -64,27 +64,35 @@ html, body {
 
 /* HERO */
 .hero {
-    text-align: center;
-    padding: 12px 0 20px;
+    padding: 6px 0 18px;
 }
 
-.badge-kula {
-    display: inline-block;
-    font-size: 11px;
-    letter-spacing: 2px;
-    color: var(--ochre-light);
-    border: 1px solid rgba(217, 155, 38, 0.4);
-    background: rgba(217, 155, 38, 0.1);
-    padding: 5px 12px;
-    border-radius: 999px;
-    margin-bottom: 12px;
+.hero-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-align: left;
+}
+
+.hero-icon {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1.5px solid rgba(217, 155, 38, 0.55);
+    box-shadow: 0 4px 18px rgba(217, 155, 38, 0.25);
+}
+
+.hero-text {
+    min-width: 0;
 }
 
 .hero h1 {
     margin: 0;
-    font-size: 32px;
+    font-size: 27px;
     line-height: 1.05;
-    letter-spacing: 1px;
+    letter-spacing: 0.8px;
     font-weight: 800;
 }
 
