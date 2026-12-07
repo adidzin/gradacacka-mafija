@@ -177,6 +177,13 @@ function hideHomeError() {
     document.getElementById("home-error").classList.add("hidden");
 }
 
+function toggleGuide() {
+    const list = document.getElementById("guide-list");
+    const plus = document.getElementById("guide-plus");
+    const isHidden = list.classList.toggle("hidden");
+    plus.textContent = isHidden ? "+" : "−";
+}
+
 // --- POKRETANJE IGRE I PODJELA ULOGA ---
 function startGame() {
     hideHomeError();

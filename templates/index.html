@@ -96,8 +96,11 @@
             <button type="button" class="btn-primary" onclick="startGame()">ZAPOČNI IGRU</button>
 
             <div class="card guide-card">
-                <label class="section-label">Vodič kroz uloge</label>
-                <div class="guide-list">
+                <button type="button" class="guide-toggle" onclick="toggleGuide()">
+                    <span class="section-label" style="margin:0;">Vodič kroz uloge</span>
+                    <span id="guide-plus" class="guide-plus">+</span>
+                </button>
+                <div id="guide-list" class="guide-list hidden">
                     <div class="guide-item">
                         <strong>🕶️ Mafija</strong>
                         <p>Noću bira žrtvu za eliminaciju. Danju se pretvara da je običan građanin.</p>
